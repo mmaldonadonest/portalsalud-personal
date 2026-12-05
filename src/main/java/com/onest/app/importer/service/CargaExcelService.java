@@ -157,6 +157,17 @@ public class CargaExcelService {
         if (e.validacion.validas() == 0) {
             throw new IllegalArgumentException("El archivo no tiene ningún renglón válido: no hay nada que cargar");
         }
+        // Regla todo-o-nada (4-dic-2026, decisión del usuario): INCAPACIDADES y ACCIDENTES. Si el archivo trae algún
+        // renglón que «no entra», no se carga nada; hay que corregirlo y volver a validar completo (auditoría, y para
+        // no limpiar cargas parciales). Los duplicados y los avisos sí entran: no cuentan como error. El cargador lo
+        // refuerza como red de seguridad.
+        if (e.tipo.todoONada()) {
+            long conError = e.validacion.errores().stream().map(ValidadorNss.Error::fila).distinct().count();
+            if (conError > 0) {
+                throw new IllegalArgumentException("Este archivo se carga completo o no se carga: trae " + conError
+                        + " renglón(es) con error que no entran. Corrígelos en el archivo y vuelve a validar antes de cargar.");
+            }
+        }
         e.estado = "EN_COLA";
         e.mensaje = null;
         e.carga = null;
@@ -185,6 +196,11 @@ public class CargaExcelService {
         if (r == null) {
             throw new IllegalArgumentException("Todavía no hay resultado");
         }
+        return armarExcelErrores(e.archivo.getFileName().toString(), r);
+    }
+
+    /** Arma el Excel de errores/avisos de un resultado. Lo usa la descarga en vivo y la bitacora que se guarda al cargar. */
+    private byte[] armarExcelErrores(String nombreArchivo, ResultadoArchivo r) {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             CellStyle enc = wb.createCellStyle();
             Font negrita = wb.createFont();
@@ -221,7 +237,7 @@ public class CargaExcelService {
 
             Sheet a = wb.createSheet("Resumen");
             int k = 0;
-            a.createRow(k++).createCell(0).setCellValue("Archivo: " + e.archivo.getFileName());
+            a.createRow(k++).createCell(0).setCellValue("Archivo: " + nombreArchivo);
             a.createRow(k++).createCell(0).setCellValue("Layout: " + (r.layout() == null ? "no reconocido" : r.layout().hoja()));
             a.createRow(k++).createCell(0).setCellValue("Renglones leídos " + r.leidas() + " | válidos " + r.validas());
             if (r.motivoRechazo() != null) {
@@ -299,6 +315,15 @@ public class CargaExcelService {
             if (e.correcciones != null) {
                 guardar(e.correcciones, "XLS_LOTE:" + loteId + ":CORRECCIONES", e.usuario);
             }
+            // Bitacora de rechazados (2-dic-2026, decision del usuario en accidentabilidad): si el lote dejo
+            // renglones fuera (o entraron con ajuste), se guarda el Excel de errores junto al lote para aclararlos
+            // despues. Se baja desde el historial con el mismo endpoint que el original (BUSINESS_KEY ...:RECHAZADOS).
+            ResultadoArchivo r = e.carga;
+            if (r != null && (!r.errores().isEmpty() || !r.avisosFila().isEmpty())) {
+                byte[] bytes = armarExcelErrores(e.archivo.getFileName().toString(), r);
+                String nombre = e.archivo.getFileName().toString().replaceFirst("(?i)\\.xlsx$", "") + ".rechazados.xlsx";
+                guardarBytes(bytes, nombre, "XLS_LOTE:" + loteId + ":RECHAZADOS", e.usuario);
+            }
         } catch (Exception ex) {
             log.warn("[carga-excel] lote {} cargado pero sin guardar el original: {}", loteId, ex.getMessage());
             e.mensaje = "Se cargó el lote " + loteId + ", pero no se pudo guardar una copia del archivo original: "
@@ -307,8 +332,10 @@ public class CargaExcelService {
     }
 
     private void guardar(Path archivo, String llave, String usuario) throws IOException {
-        byte[] bytes = Files.readAllBytes(archivo);
-        String nombre = archivo.getFileName().toString();
+        guardarBytes(Files.readAllBytes(archivo), archivo.getFileName().toString(), llave, usuario);
+    }
+
+    private void guardarBytes(byte[] bytes, String nombre, String llave, String usuario) {
         StoredBinary b = storage.store(bytes, "xlsx");
         fsFiles.insert(null, llave, nombre, "xlsx", MIME_XLSX, b.sizeBytes(), b.checksumSha256(), b.storagePath(),
                 b.storageProvider(), FILE_TYPE, usuario, LocalDateTime.now(), fsFiles.siguienteVersion(FILE_TYPE, nombre));

@@ -63,11 +63,55 @@ public final class ValidadorNss {
     /** Atencion sin persona (LayoutNss.aceptaNssCeros). */
     public static final String NSS_CEROS = "00000000000";
 
-    static final String AVISO_INTERNA ="incapacidad interna sin este dato: entra (no aplica a internas)";
-
-    /** AREA y RAMO de incapacidades: obligatorios en IMSS, opcionales en INTERNA (ver validar()). */
+    /**
+     * RAMO de incapacidades: obligatorio en IMSS, opcional en INTERNA (ver validar()). El 14-oct-2026 tambien AREA
+     * era opcional en internas; desde el 30-nov-2026 (formato de SM 2026) el AREA es obligatoria en las dos.
+     */
     private boolean opcionalSiInterna(CampoNss c) {
-        return layout == LayoutNss.INCAPACIDADES && ("AREA".equals(c.columna()) || "RAMO".equals(c.columna()));
+        return layout == LayoutNss.INCAPACIDADES && "RAMO".equals(c.columna());
+    }
+
+    /**
+     * Atenciones sin persona (NSS en ceros): el formato 2026 de SM deja EDAD, GENERO y CUENTA en #N/A
+     * (no hay a quien medirle edad/sexo ni a que cuenta cargarla). Para esos renglones esos tres campos no
+     * son obligatorios; para una persona real (NSS valido) siguen siendolo.
+     */
+    private boolean opcionalSiSinPersona(CampoNss c, boolean nssCeros) {
+        return layout == LayoutNss.ATENCIONES && nssCeros
+                && ("RANGO_EDAD".equals(c.columna()) || "GENERO".equals(c.columna())
+                        || "CUENTA".equals(c.columna()) || "NOMBRE".equals(c.columna()));
+    }
+
+    /**
+     * Folio de incapacidad INTERNA (30-nov-2026, decision del usuario): PREFIJO-CONSECUTIVO-AÑO, ej. AIF-01-2026. El
+     * prefijo (abreviatura del predio, puede llevar digitos: M1, TP3) NO se compara contra el predio; el anio si debe
+     * ser el de inicio. El consecutivo sigue de un anio a otro: no se revisa.
+     */
+    static final java.util.regex.Pattern FOLIO_INTERNO = java.util.regex.Pattern.compile("([A-Z0-9]+)-(\\d+)-(\\d{4})");
+
+    /** Costo por ramo: en que columna de COSTOS debe venir el costo de cada ramo (o de una interna). */
+    private static final Map<String, String> COSTO_DEL_RAMO = Map.of("EG", "COSTO_ENF_GRAL", "MAT", "COSTO_MATERNIDAD",
+            "RT1", "COSTO_LABORAL", "RT2", "COSTO_TRAYECTO", "INTERNA", "COSTO_INTERNA");
+    private static final Map<String, String> NOMBRE_COSTO = Map.of("COSTO_ENF_GRAL", "ENF GRAL",
+            "COSTO_MATERNIDAD", "MATERNIDAD", "COSTO_LABORAL", "LABORAL", "COSTO_TRAYECTO", "TRAYECTO",
+            "COSTO_INTERNA", "INTERNA");
+
+    /**
+     * Clave para comparar folios (no se guarda asi): mayusculas y sin espacios; en las internas, el consecutivo sin
+     * ceros a la izquierda, para que AIF-1-2026 y AIF-01-2026 cuenten como el mismo folio.
+     */
+    static String claveFolio(String folio) {
+        if (folio == null) {
+            return null;
+        }
+        String f = folio.replaceAll("\\s", "").toUpperCase(java.util.Locale.ROOT);
+        java.util.regex.Matcher m = FOLIO_INTERNO.matcher(f);
+        return m.matches() ? m.group(1) + "-" + Long.parseLong(m.group(2)) + "-" + m.group(3) : f;
+    }
+
+    /** Hoy en Mexico: el servidor de produccion esta en UTC (zona-horaria-prod-utc). */
+    private static LocalDate hoy() {
+        return LocalDate.now(java.time.ZoneId.of("America/Mexico_City"));
     }
 
     // STRICT: sin esto "31/02/2026" se "ajustaba" en silencio a 28/02 (visto en la prueba del 10-oct)
@@ -87,13 +131,22 @@ public final class ValidadorNss {
             Map.entry("SEP", 9), Map.entry("SEPT", 9), Map.entry("SET", 9), Map.entry("OCT", 10), Map.entry("NOV", 11),
             Map.entry("DIC", 12));
 
-    static final String AVISO_FECHA_1900 = "fecha 1900 (la fórmula del Excel no tenía dato): se toma vacía";
-
     private final LayoutNss layout;
     /** encabezado del layout -> indice de columna en el archivo */
     private final Map<CampoNss, Integer> indices;
+    /**
+     * Campo -> encabezado TAL COMO viene en el archivo (p.ej. «INICIA» cuando el layout lo llama «FECHA»). Se usa en
+     * los mensajes de error para nombrar la columna como la ve el usuario en SU Excel (4-dic-2026).
+     */
+    private Map<CampoNss, String> encabezadoArchivo = Map.of();
     /** Anio del archivo (titulo «MATERNIDAD 2026» o nombre): completa el MES DETECCION, que viene sin anio. */
     private Integer anioDelArchivo;
+
+    /** Nombre de la columna como la ve el usuario en SU archivo; si no se sabe, el del layout. */
+    private String enc(CampoNss c) {
+        String h = encabezadoArchivo.get(c);
+        return h == null || h.isBlank() ? c.encabezado() : h;
+    }
 
     /** Ver {@link #anioDelArchivo}; lo pone CargaNssService al reconocer el encabezado. */
     public void anioDelArchivo(Integer anio) {
@@ -111,20 +164,42 @@ public final class ValidadorNss {
      * nuevo ingreso en casi todo, por eso hace falta el desempate).
      */
     public static Optional<ValidadorNss> paraEncabezados(List<String> encabezados) {
+        return paraEncabezados(encabezados, List.of());
+    }
+
+    /**
+     * Igual, con un encabezado de dos filas ya juntado ({@code encabezados}) y la fila de abajo sola
+     * ({@code alternos}). El lector no ve las celdas combinadas: un titulo de grupo («INCAPACIDAD INTERNA», sobre sus
+     * columnas de dias) se le pega tambien a las columnas siguientes sin grupo (DIAGNOSTICO, CAUSA) y quedaba
+     * «INCAPACIDAD INTERNA DIAGNOSTICO». Una columna que no empata con el encabezado junto se busca con el de abajo
+     * solo (30-nov-2026).
+     */
+    public static Optional<ValidadorNss> paraEncabezados(List<String> encabezados, List<String> alternos) {
         Map<String, Integer> posicion = new LinkedHashMap<>();
+        Map<String, String> textoPorClave = new LinkedHashMap<>();   // clave -> encabezado original del archivo
         for (int i = 0; i < encabezados.size(); i++) {
             String h = encabezados.get(i);
             if (h != null && !h.isBlank()) {
                 posicion.putIfAbsent(CatalogosNss.clave(h), i);
+                textoPorClave.putIfAbsent(CatalogosNss.clave(h), h.trim());
+            }
+        }
+        for (int i = 0; i < alternos.size(); i++) {
+            String h = alternos.get(i);
+            if (h != null && !h.isBlank()) {
+                posicion.putIfAbsent(CatalogosNss.clave(h), i);
+                textoPorClave.putIfAbsent(CatalogosNss.clave(h), h.trim());
             }
         }
         ValidadorNss mejor = null;
         for (LayoutNss l : LayoutNss.values()) {
             Map<CampoNss, Integer> idx = new LinkedHashMap<>();
+            Map<CampoNss, String> enc = new LinkedHashMap<>();
             boolean completo = true;
             for (CampoNss c : l.campos()) {
-                Integer p = c.encabezadosAceptados().stream().map(e -> posicion.get(CatalogosNss.clave(e)))
-                        .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+                String claveMatch = c.encabezadosAceptados().stream().map(CatalogosNss::clave)
+                        .filter(posicion::containsKey).findFirst().orElse(null);
+                Integer p = claveMatch == null ? null : posicion.get(claveMatch);
                 if (p == null && c.puedeFaltar()) {
                     continue;   // columna nueva que una version anterior de la plantilla no trae: entra vacia
                 }
@@ -133,9 +208,11 @@ public final class ValidadorNss {
                     break;
                 }
                 idx.put(c, p);
+                enc.put(c, textoPorClave.get(claveMatch));   // el nombre que de verdad trae el archivo
             }
             if (completo && (mejor == null || l.campos().size() > mejor.layout.campos().size())) {
                 mejor = new ValidadorNss(l, idx);
+                mejor.encabezadoArchivo = Map.copyOf(enc);
             }
         }
         return Optional.ofNullable(mejor);
@@ -212,6 +289,17 @@ public final class ValidadorNss {
         List<String> marcadas = new ArrayList<>();   // campos MARCA en 1, en el orden del layout
         // Obligatorios vacios que dependen del RUBRO (se lee despues en el renglon): se deciden al final
         List<CampoNss> pendientesInterna = new ArrayList<>();
+        // 3-dic-2026: atencion «sin persona» (NSS en ceros). El formato 2026 de SM deja EDAD, GENERO y CUENTA
+        // en #N/A en esos renglones (no hay a quien medir): ahi esos tres campos no son obligatorios. Se lee el
+        // NSS crudo antes del recorrido porque el orden de las columnas (y de indices) no esta garantizado.
+        boolean nssCeros = false;
+        for (Map.Entry<CampoNss, Integer> e : indices.entrySet()) {
+            if (e.getKey().tipo() == CampoNss.Tipo.NSS) {
+                String nv = fila.valor(e.getValue());
+                nssCeros = nv != null && !nv.isBlank() && nv.trim().chars().allMatch(ch -> ch == '0');
+                break;
+            }
+        }
         for (Map.Entry<CampoNss, Integer> e : indices.entrySet()) {
             CampoNss c = e.getKey();
             String crudo = fila.valor(e.getValue());
@@ -219,9 +307,16 @@ public final class ValidadorNss {
             // 19-nov-2026: una formula que fallo (#VALUE!, #N/A...) se cargaba como texto en los campos libres
             // (11 renglones de «2 EXAMEN NUEVO INGRESO 2026» con apellido «#VALUE!»). Se rechaza en todos los campos
             if (ERROR_EXCEL.matcher(v).matches()) {
-                errores.add(new Error(fila.numero(), c.encabezado(), v.replaceFirst("^ERROR:", ""),
-                        "la celda tiene un error de Excel: corregir la fórmula o escribir el valor"));
-                continue;
+                // 3-dic-2026: en ATENCIONES un #N/A (formula sin dato en las atenciones sin persona) se toma como
+                // «sin dato»; el obligatorio lo decide despues (opcionalSiSinPersona). En los demas layouts un error
+                // de Excel sigue rechazando el renglon (apellido #VALUE! de «2 EXAMEN NUEVO INGRESO», 19-nov).
+                if (layout == LayoutNss.ATENCIONES) {
+                    v = "";
+                } else {
+                    errores.add(new Error(fila.numero(), enc(c), v.replaceFirst("^ERROR:", ""),
+                            "la celda tiene un error de Excel: corregir la fórmula o escribir el valor"));
+                    continue;
+                }
             }
             if (c.tipo() == CampoNss.Tipo.MARCA) {
                 // 1 = aplica; 0 o vacio = no aplica. Cualquier otra cosa (X, SI...) es error, para
@@ -229,23 +324,18 @@ public final class ValidadorNss {
                 if (v.matches("1(\\.0+)?")) {
                     marcadas.add(c.encabezado());
                 } else if (!v.isEmpty() && !v.matches("0(\\.0+)?")) {
-                    errores.add(new Error(fila.numero(), c.encabezado(), v, "solo se acepta 1 (aplica), 0 o vacio"));
+                    errores.add(new Error(fila.numero(), enc(c), v, "solo se acepta 1 (aplica), 0 o vacio"));
                 }
                 continue;
             }
             if (v.isEmpty()) {
                 if (c.obligatorio() && opcionalSiInterna(c)) {
                     pendientesInterna.add(c);
+                } else if (c.obligatorio() && opcionalSiSinPersona(c, nssCeros)) {
+                    // atencion sin persona (NSS en ceros): edad/genero/cuenta pueden faltar
                 } else if (c.obligatorio()) {
-                    errores.add(new Error(fila.numero(), c.encabezado(), "", "es obligatorio"));
+                    errores.add(new Error(fila.numero(), enc(c), "", "es obligatorio"));
                 }
-                continue;
-            }
-            // 27-nov-2026, «8 MATERNIDAD 2026»: sin incapacidad, las columnas de termino, reinicio y lactancia traen
-            // 1900 (formula sobre una celda vacia pegada como valor; 37 de 86 casos). Es «sin dato», no un error del
-            // caso: entra vacia y se avisa. Solo maternidad: en los demas layouts 1900 sigue rechazando el renglon.
-            if (layout == LayoutNss.MATERNIDAD && c.tipo() == CampoNss.Tipo.FECHA && v.matches("^(1900-|1899-12-3[01]).*")) {
-                avisos.add(new Error(fila.numero(), c.encabezado(), v.substring(0, 10), AVISO_FECHA_1900));
                 continue;
             }
             // AÑO capturado como fecha con formato "yyyy" (se ve 2026, pero la celda es una fecha):
@@ -257,34 +347,32 @@ public final class ValidadorNss {
                 Object valor = convertir(c, v);
                 valores.put(c.columna(), valor);
                 if (c.negativoConAviso() && valor instanceof BigDecimal n && n.signum() < 0) {
-                    avisos.add(new Error(fila.numero(), c.encabezado(), v, AVISO_NEGATIVO));
+                    avisos.add(new Error(fila.numero(), enc(c), v, AVISO_NEGATIVO));
                 }
                 // Variante conocida del catalogo (OFTALMOLOGICA -> OFTALMICO): entra con el valor oficial
                 if (c.tipo() == CampoNss.Tipo.CATALOGO && valor != null && CatalogosNss.avisaEquivalencia(c.catalogo())
                         && !CatalogosNss.clave(v).equals(CatalogosNss.clave(valor.toString()))) {
                     // Solo llega aqui por una EQUIVALENCIA (OFTALMOLOGICA): entra y el mensaje lo dice. Las P1-P7
                     // de SM ya no: se rechazan (CatalogosNss.NO_ELEGIDOS, 3-nov-2026)
-                    avisos.add(new Error(fila.numero(), c.encabezado(), v, ENTRO_COMO + valor
+                    avisos.add(new Error(fila.numero(), enc(c), v, ENTRO_COMO + valor
                             + " · equivalencia acordada con Servicio Médico: " + CatalogosNss.clave(v) + " = " + valor));
                 }
             } catch (IllegalArgumentException ex) {
-                errores.add(new Error(fila.numero(), c.encabezado(), v, ex.getMessage()));
+                errores.add(new Error(fila.numero(), enc(c), v, ex.getMessage()));
             }
         }
         // Incapacidad INTERNA sin AREA o RAMO (14-oct-2026): en los Excel de servicio medico las internas
         // van en hoja aparte, sin ramo (EG/MAT/RT es del IMSS) y con "departamento" en lugar de area. Se
         // prevee desde el codigo: entran y queda AVISO en el .errores.csv para medirlo. IMSS: sigue error.
+        // 30-nov-2026: en el formato 2026 el ramo de una interna es opcional y es lo normal; ya no se avisa.
         boolean interna = "INTERNA".equals(valores.get("RUBRO"));
         for (CampoNss c : pendientesInterna) {
-            if (interna) {
-                avisos.add(new Error(fila.numero(), c.encabezado(), "", AVISO_INTERNA));
-            } else {
-                errores.add(new Error(fila.numero(), c.encabezado(), "", "es obligatorio"));
+            if (!interna) {
+                errores.add(new Error(fila.numero(), enc(c), "", "es obligatorio"));
             }
         }
-        // Regla entre columnas: una incapacidad del IMSS siempre trae folio (en 2026, el 100%)
-        if (layout == LayoutNss.INCAPACIDADES && "IMSS".equals(valores.get("RUBRO")) && valores.get("FOLIO") == null) {
-            errores.add(new Error(fila.numero(), "FOLIO", "", "obligatorio cuando el RUBRO es IMSS"));
+        if (layout == LayoutNss.INCAPACIDADES) {
+            reglasIncapacidad(fila.numero(), valores, interna, errores, avisos);
         }
         // Maternidad: el embarazo se identifica por NSS + FUM, o NSS + fecha probable de parto si
         // falta la FUM (decision 12-oct). Sin ninguna de las dos el renglon no se puede ligar a su
@@ -337,6 +425,67 @@ public final class ValidadorNss {
             }
         }
         return new Resultado(errores.isEmpty() ? new Registro(fila.numero(), valores) : null, errores, avisos);
+    }
+
+    /**
+     * Reglas entre columnas de incapacidades (30-nov-2026, formato de SM 2026; decisiones del usuario):
+     * <ul>
+     *   <li>FOLIO obligatorio en IMSS y en internas; el de una interna con forma PREFIJO-NUMERO-AÑO y el anio de
+     *       inicio O de termino (4-dic-2026, decision SM: una incapacidad que cruza el anio cuenta en el anio de
+     *       termino, y su folio puede llevar cualquiera de los dos anios). Que no se repita lo revisa
+     *       CargaNssService (necesita todo el archivo y lo ya cargado).</li>
+     *   <li>Inicio en el futuro: error (3 casos en el primer archivo de SM, uno de 2027).</li>
+     *   <li>COSTO TOTAL: si no viene, la suma de las columnas de COSTOS (el formato de SM no lo trae y sin esto las
+     *       graficas sumarian $0). Si el costo viene en la columna de otro ramo, entra y se avisa: SM calcula el
+     *       costo segun el bloque de dias donde se anotaron, y la grafica va por RAMO.</li>
+     * </ul>
+     */
+    private static void reglasIncapacidad(int fila, Map<String, Object> valores, boolean interna, List<Error> errores,
+                                          List<Error> avisos) {
+        String folio = (String) valores.get("FOLIO");
+        LocalDate inicio = (LocalDate) valores.get("FECHA");
+        LocalDate termino = (LocalDate) valores.get("FECHA_TERMINO");
+        if (folio == null) {
+            if (valores.get("RUBRO") != null) {
+                errores.add(new Error(fila, "FOLIO", "", "viene vacío y es obligatorio, también en las internas. "
+                        + "Qué hacer: escribe el folio (en una interna, como AIF-01-2026)"));
+            }
+        } else if (interna) {
+            String f = folio.toUpperCase(java.util.Locale.ROOT);
+            java.util.regex.Matcher m = FOLIO_INTERNO.matcher(f);
+            if (!m.matches()) {
+                errores.add(new Error(fila, "FOLIO", folio, "el folio «" + folio + "» de una interna no tiene la forma "
+                        + "PREFIJO-NÚMERO-AÑO" + (f.matches("[A-Z0-9]+-\\d+") && inicio != null
+                                ? " (le falta el año). Qué hacer: escríbelo como " + f + "-" + inicio.getYear()
+                                : ". Qué hacer: escríbelo como AIF-01-2026")));
+            } else if (inicio != null && Integer.parseInt(m.group(3)) != inicio.getYear()
+                    && (termino == null || Integer.parseInt(m.group(3)) != termino.getYear())) {
+                // 4-dic-2026 (decision SM, incapacidad que cruza el anio = cuenta en el anio de TERMINO): el folio
+                // puede llevar el anio de INICIO o el de TERMINO (no se amarra a uno). Solo se rechaza si no coincide
+                // con ninguno de los dos.
+                errores.add(new Error(fila, "FOLIO", folio, "el folio dice " + m.group(3) + " pero la incapacidad inicia en "
+                        + inicio.getYear()
+                        + (termino != null && termino.getYear() != inicio.getYear() ? " y termina en " + termino.getYear() : "")
+                        + "; el año del folio debe ser el de inicio o el de término. Qué hacer: corrige el folio "
+                        + "o la fecha, la que esté mal"));
+            } else {
+                valores.put("FOLIO", f);
+            }
+        }
+        if (inicio != null && inicio.isAfter(hoy())) {
+            errores.add(new Error(fila, "INICIO DE INCAPACIDAD", inicio.toString(), "la fecha de inicio ("
+                    + inicio.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ") es posterior a hoy y "
+                    + "una incapacidad no puede empezar en el futuro. Qué hacer: corrige la fecha (revisa el año)"));
+        }
+        // COSTO_TOTAL = suma de todas las columnas de costo (si el Excel no lo trae ya calculado).
+        if (valores.get("COSTO_TOTAL") == null) {
+            BigDecimal total = NOMBRE_COSTO.keySet().stream().map(valores::get).filter(BigDecimal.class::isInstance)
+                    .map(BigDecimal.class::cast).reduce(BigDecimal::add).orElse(null);
+            valores.put("COSTO_TOTAL", total);
+        }
+        // 4-dic-2026 (pedido del usuario): se QUITO el aviso «el costo viene en otra columna que la del ramo».
+        // Confundia al usuario y no afectaba ningun numero: la vista SERV_MED_V_INCAPACIDAD solo usa COSTO_TOTAL
+        // (la suma) y nadie lee las columnas de costo por ramo. El renglon entra igual.
     }
 
     /**
@@ -406,8 +555,9 @@ public final class ValidadorNss {
                     new IllegalArgumentException(CatalogosNss.ambiguo(c.catalogo(), v).or(() ->
                             CatalogosNss.elegidoEnLugarDe(c.catalogo(), v)
                             .map(e -> "no se acepta: Servicio Médico eligió «" + e + "»; cámbialo así en tu archivo"))
-                            .orElse("no esta en el catalogo " + c.catalogo()
-                                    + " (validos: " + CatalogosNss.validos(c.catalogo()) + ")")));
+                            // Sin el nombre interno del catalogo: quien lee el rechazo es Servicio Medico
+                            .orElse("«" + v + "» no es un valor válido. Qué hacer: escribe uno de estos: "
+                                    + CatalogosNss.validos(c.catalogo()))));
         };
     }
 

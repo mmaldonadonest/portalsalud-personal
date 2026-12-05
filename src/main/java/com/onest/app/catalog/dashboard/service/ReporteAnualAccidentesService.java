@@ -307,7 +307,7 @@ public class ReporteAnualAccidentesService {
                 "",
                 "Costo que no entra en las columnas de costos de la hoja GENERAL",
                 "Pendiente: " + moneda(t.d(t.costoStatus, "PENDIENTE")),
-                "Baja / inconcluso: " + moneda(t.d(t.costoStatus, "BAJA INCONCLUSO")),
+                "Baja / inconcluso: " + moneda(t.d(t.costoStatus, "JURIDICO (BAJA INCONCLUSO)")),
                 "Sin status: " + moneda(t.d(t.costoStatus, ReporteAnualAccidentes.SIN_DATO)),
         };
         for (int i = 0; i < notas.length; i++) {

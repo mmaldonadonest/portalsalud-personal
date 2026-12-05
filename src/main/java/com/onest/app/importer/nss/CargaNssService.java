@@ -133,7 +133,7 @@ public class CargaNssService {
                     // TERMINO / FOLIO» abajo). Si la fila sola no se reconoce, se prueba junto con la de arriba.
                     if (v == null && !notas.isEmpty()) {
                         List<String> juntas = combinarEncabezados(notas.get(notas.size() - 1), fila.valores());
-                        v = ValidadorNss.paraEncabezados(juntas).orElse(null);
+                        v = ValidadorNss.paraEncabezados(juntas, fila.valores()).orElse(null);
                         if (v != null) {
                             notas.remove(notas.size() - 1);
                             encabezados[0] = juntas;
@@ -290,6 +290,9 @@ public class CargaNssService {
                 resumirBiometrico(registros, avisos);
             }
         }
+        if (layout == LayoutNss.INCAPACIDADES) {
+            foliosRepetidos(registros, errores, avisos);
+        }
 
         // Un aviso solo cuenta si su renglon sigue entrando: el biometrico pudo rechazarlo despues
         Set<Integer> filasValidas = new java.util.HashSet<>();
@@ -330,6 +333,16 @@ public class CargaNssService {
         if (escribir) {
             if (registros.isEmpty()) {
                 avisos.add("ningun renglon valido: no se escribio nada");
+            } else if (layout.todoONada() && !errores.isEmpty()) {
+                // Regla todo-o-nada (4-dic-2026, decision del usuario; INCAPACIDADES y ACCIDENTES): un archivo con
+                // renglones rechazados NO entra; se corrige y se recarga completo (para auditoria no vale media carga,
+                // y para no limpiar cargas parciales). Los duplicados y los avisos SI entran, no cuentan como error.
+                // La pantalla ademas bloquea el boton «Cargar» antes de llegar aqui (CargaExcelService.confirmar);
+                // esto es la red de seguridad para la consola/ETL.
+                avisos.add(REVISAR + "No se cargo nada: este archivo se carga completo o no se carga, y trae "
+                        + errores.stream().map(ValidadorNss.Error::fila).distinct().count()
+                        + " renglon(es) con error. Que hacer: corrigelos en tu archivo y vuelve a cargar."
+                        + RENGLONES + rangos(errores.stream().map(ValidadorNss.Error::fila).toList()));
             } else {
                 String checksum = checksum(archivo);
                 Long previo = repo.loteConMismoContenido(layout, checksum);
@@ -405,6 +418,12 @@ public class CargaNssService {
             BiometricoNss.Empleado e = empleados.get(r.texto("NSS"));
             if (e == null) {
                 String nss = r.texto("NSS");
+                if (layout.exigeBiometrico()) {
+                    errores.add(new ValidadorNss.Error(r.fila(), "NSS", nss, "no existe en el biométrico: debe ser "
+                            + "de un empleado de Onest (activo o dado de baja). Qué hacer: revisa que el NSS "
+                            + "esté bien escrito (11 dígitos)"));
+                    return true;
+                }
                 if (Long.parseLong(nss) < NSS_MINIMO_REAL) {
                     errores.add(new ValidadorNss.Error(r.fila(), "NSS", nss, "no existe en el biometrico"));
                     return true;
@@ -454,8 +473,60 @@ public class CargaNssService {
                 + ". Qué hacer: nada, se cargan igual.");
     }
 
-    /** La fila trae los mismos encabezados que el encabezado del archivo (sin importar mayusculas ni espacios). */
     /**
+     * Folios de incapacidad repetidos (30-nov-2026, decision del usuario: no puede haber folios repetidos, IMSS ni
+     * internos). Se rechazan:
+     * <ul>
+     *   <li>todos los renglones del archivo que comparten folio (no se sabe cual es el bueno);</li>
+     *   <li>un folio que ya esta cargado en un predio y mes que este archivo NO reemplaza (lo que si reemplaza se
+     *       borra al cargar, asi que no choca).</li>
+     * </ul>
+     * Se compara con ValidadorNss.claveFolio: sin espacios ni mayusculas, y AIF-1-2026 = AIF-01-2026.
+     */
+    private void foliosRepetidos(List<ValidadorNss.Registro> registros, List<ValidadorNss.Error> errores,
+                                 List<String> avisos) {
+        Map<String, List<ValidadorNss.Registro>> porFolio = new java.util.LinkedHashMap<>();
+        registros.stream().filter(r -> r.texto("FOLIO") != null)
+                .forEach(r -> porFolio.computeIfAbsent(ValidadorNss.claveFolio(r.texto("FOLIO")), k -> new ArrayList<>()).add(r));
+        Set<ValidadorNss.Registro> fuera = new java.util.HashSet<>();
+        porFolio.values().stream().filter(l -> l.size() > 1).forEach(l -> {
+            String filas = rangos(l.stream().map(ValidadorNss.Registro::fila).toList());
+            l.forEach(r -> {
+                errores.add(new ValidadorNss.Error(r.fila(), "FOLIO", r.texto("FOLIO"),
+                        "el mismo folio está en los renglones " + filas + " y no se sabe cuál es el bueno, así que ninguno "
+                                + "se carga. Qué hacer: deja el folio en una sola incapacidad y corrige los demás"));
+                fuera.add(r);
+            });
+        });
+        if (repo != null) {
+            // Predio y mes que este archivo reemplaza: lo cargado ahi se borra al escribir y no cuenta como repetido
+            Set<String> reemplaza = new java.util.HashSet<>();
+            registros.forEach(r -> reemplaza.add(r.texto("PREDIO") + "|" + r.fecha("FECHA").withDayOfMonth(1)));
+            Map<String, XlsNssRepository.FolioCargado> cargados = new java.util.HashMap<>();
+            repo.foliosCargados(LayoutNss.INCAPACIDADES).stream()
+                    .filter(f -> !reemplaza.contains(f.predio() + "|" + f.mes()))
+                    .forEach(f -> cargados.putIfAbsent(ValidadorNss.claveFolio(f.folio()), f));
+            registros.stream().filter(r -> !fuera.contains(r) && r.texto("FOLIO") != null).forEach(r -> {
+                XlsNssRepository.FolioCargado f = cargados.get(ValidadorNss.claveFolio(r.texto("FOLIO")));
+                if (f != null) {
+                    errores.add(new ValidadorNss.Error(r.fila(), "FOLIO", r.texto("FOLIO"), "el folio ya está cargado ("
+                            + f.predio() + ", " + f.mes().getMonthValue() + "/" + f.mes().getYear() + ", lote " + f.lote()
+                            + " renglón " + f.fila() + "). Qué hacer: si es otra incapacidad, corrige el folio; si es la "
+                            + "misma, ya está cargada: quítala de este archivo"));
+                    fuera.add(r);
+                }
+            });
+        }
+        if (!fuera.isEmpty()) {
+            registros.removeAll(fuera);
+            errores.sort(java.util.Comparator.comparingInt(ValidadorNss.Error::fila));
+            avisos.add(REVISAR + fuera.size() + " renglones traen un folio repetido y no se cargan. Qué hacer: corrige "
+                    + "el folio en tu archivo; cada incapacidad lleva el suyo.");
+        }
+    }
+
+    /**
+     * ¿El renglon trae al menos uno de los datos obligatorios del layout (sin contar el NSS)? Si el layout no tiene
      * ¿El renglon trae al menos uno de los datos obligatorios del layout (sin contar el NSS)? Si el layout no tiene
      * obligatorios fuera del NSS, se toma como que si (nunca se salta nada en ese caso).
      */

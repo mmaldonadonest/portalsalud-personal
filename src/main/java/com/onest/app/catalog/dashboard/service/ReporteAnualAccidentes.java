@@ -37,7 +37,9 @@ public final class ReporteAnualAccidentes {
     public static final List<String> GENEROS = List.of("FEM", "MASC");
     /** Las 7 causas del Excel de SM, con su encabezado corto de la hoja GENERAL. */
     public static final Map<String, String> CAUSAS = causas();
-    public static final List<String> STATUS = List.of("PENDIENTE", "CALIFICADO", "IMPROCEDENTE", "BAJA INCONCLUSO");
+    // 2-dic-2026: el 4to rubro paso a «JURIDICO (BAJA INCONCLUSO)» (catalogo de SM); status() sigue mandando aqui
+    // lo capturado antes como BAJA_INCONCLUSO / BAJA INCONCLUSO.
+    public static final List<String> STATUS = List.of("PENDIENTE", "CALIFICADO", "IMPROCEDENTE", "JURIDICO (BAJA INCONCLUSO)");
 
     private ReporteAnualAccidentes() {
     }
@@ -197,11 +199,14 @@ public final class ReporteAnualAccidentes {
         return GENEROS.contains(g) ? g : SIN_DATO;
     }
 
-    /** El portal guarda BAJA_INCONCLUSO y la vista lo deja con espacio; el Excel trae el texto del catalogo. */
+    /**
+     * El portal captura BAJA_INCONCLUSO (codigo) y la vista lo deja con espacio; el Excel de SM trae «JURIDICO
+     * (BAJA INCONCLUSO)». Las tres formas van al mismo rubro, para que el reporte sume lo viejo con lo nuevo.
+     */
     static String status(String v) {
         String s = texto(v, SIN_DATO).replace('_', ' ');
-        if (s.startsWith("BAJA")) {
-            return "BAJA INCONCLUSO";
+        if (s.startsWith("BAJA") || s.startsWith("JURIDICO")) {
+            return "JURIDICO (BAJA INCONCLUSO)";
         }
         return STATUS.contains(s) ? s : SIN_DATO;
     }

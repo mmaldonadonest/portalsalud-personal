@@ -117,7 +117,7 @@ public final class ReglasCosto {
                 return pago(sdi, Math.max(dias - DIAS_SIN_PAGO, 0), SESENTA,
                         "Improcedente: 60 % de los días menos 3.", false);
             }
-            case "BAJA_INCONCLUSO", "BAJA INCONCLUSO" -> {
+            case "BAJA_INCONCLUSO", "BAJA INCONCLUSO", "JURIDICO (BAJA INCONCLUSO)" -> {
                 String a = norm(abandono);
                 if ("PROCEDENTE".equals(a)) {
                     return pago(sdi, dias, CIEN, "Abandono procedente: 100 % de los días.", false);

@@ -1,6 +1,5 @@
 package com.onest.app.catalog.dashboard.repository;
 
-import static com.onest.app.catalog.dashboard.repository.VistaFiltro.MES;
 import static com.onest.app.catalog.dashboard.repository.VistaFiltro.PREDIO;
 import static com.onest.app.catalog.dashboard.repository.VistaFiltro.SIN_DATO;
 
@@ -29,11 +28,30 @@ import org.springframework.stereotype.Repository;
 public class VistaIncapacidadRepository {
 
     private static final String VISTA = " FROM SERV_MED_V_INCAPACIDAD e";
-    private static final String RAMO = "NVL(e.RAMO, '" + SIN_DATO + "')";
+    /**
+     * 30-nov-2026 (decision del usuario): una interna va en la barra INTERNA aunque traiga ramo (el formato de SM
+     * 2026 les pone EG, RT1 o RT2). Asi EG/RT1/RT2/MAT cuadran con los totales IMSS del Excel de SM.
+     */
+    private static final String RAMO = "CASE WHEN e.RUBRO = 'INTERNA' THEN 'INTERNA' ELSE NVL(e.RAMO, '" + SIN_DATO + "') END";
     /** La pantalla agrupa el rubro buscando "imss" / "interna" en el texto; lo demas va a "sin rubro". */
     private static final String RUBRO = "CASE e.RUBRO WHEN 'INTERNA' THEN 'Interna' WHEN 'IMSS' THEN 'IMSS' "
             + "ELSE '" + SIN_DATO + "' END";
     private static final String AGREGADOS = "COUNT(*) cantidad, NVL(SUM(e.DIAS), 0) dias, NVL(SUM(e.COSTO), 0) costo";
+    /**
+     * 4-dic-2026 (decision SM): la incapacidad se ubica por su fecha de TERMINO, no por la de inicio. Asi una que
+     * cruza el mes o el anio (ej. inicia 31/12/2025, termina 02/01/2026) cuenta completa en el periodo en que
+     * TERMINA (enero 2026). COALESCE con la de inicio para las que no traen termino (abiertas o del portal).
+     * Este cambio es SOLO de incapacidades: los demas tableros siguen cortando por e.FECHA (ver VistaFiltro).
+     */
+    private static final String FECHA_CONTEO = "COALESCE(e.FECHA_TERMINO, e.FECHA)";
+    private static final String MES_CONTEO = "TO_CHAR(" + FECHA_CONTEO + ", 'YYYY-MM')";
+    /**
+     * 4-dic-2026 (SM): las incapacidades con RAMO 'CANCELADA' (el IMSS las cancela y no se pueden borrar del archivo)
+     * se GUARDAN pero NO cuentan en el tablero. Se excluyen de todos los agregados (numero, dias, costo, personas,
+     * barras por ramo/rubro/predio). Siguen en la tabla y en el expediente (historicoPorNss) para consultarlas y
+     * exportarlas despues.
+     */
+    private static final String NO_CANCELADA = "NVL(e.RAMO, 'X') <> 'CANCELADA'";
 
     private final JdbcTemplate jdbc;
 
@@ -44,7 +62,8 @@ public class VistaIncapacidadRepository {
     /** {incapacidades, personas distintas, dias} y el costo aparte (double). */
     public Totales totales(LocalDate desde, LocalDate hasta, String predio, String cuenta) {
         VistaFiltro f = new VistaFiltro("SELECT COUNT(*), COUNT(DISTINCT e.NSS), NVL(SUM(e.DIAS), 0), "
-                + "NVL(SUM(e.COSTO), 0)" + VISTA).filtros(desde, hasta, predio, cuenta);
+                + "NVL(SUM(e.COSTO), 0)" + VISTA).fechaConteo(FECHA_CONTEO).and(NO_CANCELADA)
+                .filtros(desde, hasta, predio, cuenta);
         return jdbc.queryForObject(f.sql(), (rs, i) -> new Totales(rs.getLong(1), rs.getLong(2), rs.getLong(3),
                 rs.getDouble(4)), f.params());
     }
@@ -70,7 +89,8 @@ public class VistaIncapacidadRepository {
             case "ESTADO" -> { expr = "NVL(e.ESTADO_DICTAMEN, '" + SIN_DATO + "')"; condicion = "e.FUENTE = 'PORTAL'"; }
             default -> throw new IllegalArgumentException("Dimension no permitida en incapacidades: " + dimension);
         }
-        VistaFiltro f = new VistaFiltro("SELECT " + expr + " clave, " + AGREGADOS + VISTA);
+        VistaFiltro f = new VistaFiltro("SELECT " + expr + " clave, " + AGREGADOS + VISTA)
+                .fechaConteo(FECHA_CONTEO).and(NO_CANCELADA);
         if (condicion != null) {
             f.and(condicion);
         }
@@ -82,25 +102,26 @@ public class VistaIncapacidadRepository {
 
     /** Por mes (YYYY-MM): clave = mes, cantidad = incapacidades, diasAutorizados = dias. */
     public List<ConteoDto> porMes(LocalDate desde, LocalDate hasta, String predio, String cuenta) {
-        VistaFiltro f = new VistaFiltro("SELECT " + MES + " clave, " + AGREGADOS + VISTA)
-                .filtros(desde, hasta, predio, cuenta);
-        return jdbc.query(f.sql() + " GROUP BY " + MES + " ORDER BY 1",
+        VistaFiltro f = new VistaFiltro("SELECT " + MES_CONTEO + " clave, " + AGREGADOS + VISTA)
+                .fechaConteo(FECHA_CONTEO).and(NO_CANCELADA).filtros(desde, hasta, predio, cuenta);
+        return jdbc.query(f.sql() + " GROUP BY " + MES_CONTEO + " ORDER BY 1",
                 (rs, i) -> new ConteoDto(rs.getString("clave"), rs.getLong("cantidad"), rs.getLong("dias"),
                         rs.getDouble("costo")), f.params());
     }
 
     /** {ramo, mes, dias}. */
     public List<Object[]> diasPorRamoYMes(LocalDate desde, LocalDate hasta, String predio, String cuenta) {
-        VistaFiltro f = new VistaFiltro("SELECT " + RAMO + " ramo, " + MES + " mes, NVL(SUM(e.DIAS), 0) dias" + VISTA)
-                .filtros(desde, hasta, predio, cuenta);
-        return jdbc.query(f.sql() + " GROUP BY " + RAMO + ", " + MES + " ORDER BY 1, 2",
+        VistaFiltro f = new VistaFiltro("SELECT " + RAMO + " ramo, " + MES_CONTEO + " mes, NVL(SUM(e.DIAS), 0) dias"
+                + VISTA).fechaConteo(FECHA_CONTEO).and(NO_CANCELADA).filtros(desde, hasta, predio, cuenta);
+        return jdbc.query(f.sql() + " GROUP BY " + RAMO + ", " + MES_CONTEO + " ORDER BY 1, 2",
                 (rs, i) -> new Object[]{rs.getString(1), rs.getString(2), rs.getLong(3)}, f.params());
     }
 
     /** Personas (NSS distintos) por rubro, de mayor a menor. */
     public List<ConteoSimpleDto> personasPorRubro(LocalDate desde, LocalDate hasta, String predio, String cuenta) {
         VistaFiltro f = new VistaFiltro("SELECT " + RUBRO + " clave, COUNT(DISTINCT e.NSS) cantidad" + VISTA)
-                .and("e.NSS IS NOT NULL").filtros(desde, hasta, predio, cuenta);
+                .fechaConteo(FECHA_CONTEO).and(NO_CANCELADA).and("e.NSS IS NOT NULL")
+                .filtros(desde, hasta, predio, cuenta);
         return jdbc.query(f.sql() + " GROUP BY " + RUBRO + " ORDER BY 2 DESC",
                 (rs, i) -> new ConteoSimpleDto(rs.getString("clave"), rs.getLong("cantidad")), f.params());
     }
@@ -145,7 +166,8 @@ public class VistaIncapacidadRepository {
      */
     public List<Trabajador> porTrabajador(LocalDate desde, LocalDate hasta, String predio, String cuenta) {
         VistaFiltro f = new VistaFiltro("SELECT e.NSS, MAX(e.NOMBRE) nombre, MAX(" + PREDIO + ") predio, "
-                + "MAX(e.CUENTA) cuenta, " + AGREGADOS + VISTA).and("e.NSS IS NOT NULL").filtros(desde, hasta, predio, cuenta);
+                + "MAX(e.CUENTA) cuenta, " + AGREGADOS + VISTA).fechaConteo(FECHA_CONTEO).and(NO_CANCELADA)
+                .and("e.NSS IS NOT NULL").filtros(desde, hasta, predio, cuenta);
         return jdbc.query(f.sql() + " GROUP BY e.NSS ORDER BY dias DESC, e.NSS",
                 (rs, i) -> new Trabajador(rs.getString(1), rs.getString("nombre"), rs.getString("predio"),
                         rs.getString("cuenta"), rs.getLong("cantidad"), rs.getLong("dias"), rs.getDouble("costo")),
@@ -163,8 +185,8 @@ public class VistaIncapacidadRepository {
      * aparte contaria dos veces la misma incapacidad.
      */
     public List<Acumulado> acumuladoPorNss(String nss) {
-        return jdbc.query("SELECT " + RAMO + " ramo, " + AGREGADOS + VISTA + " WHERE e.NSS = ? GROUP BY " + RAMO
-                        + " ORDER BY dias DESC",
+        return jdbc.query("SELECT " + RAMO + " ramo, " + AGREGADOS + VISTA + " WHERE e.NSS = ? AND " + NO_CANCELADA
+                        + " GROUP BY " + RAMO + " ORDER BY dias DESC",
                 (rs, i) -> new Acumulado(rs.getString("ramo"), rs.getLong("cantidad"), rs.getLong("dias"),
                         rs.getDouble("costo")),
                 nss);
@@ -172,9 +194,10 @@ public class VistaIncapacidadRepository {
 
     /** {rubro, mes, personas distintas}. */
     public List<Object[]> personasPorRubroYMes(LocalDate desde, LocalDate hasta, String predio, String cuenta) {
-        VistaFiltro f = new VistaFiltro("SELECT " + RUBRO + " rubro, " + MES + " mes, COUNT(DISTINCT e.NSS) personas"
-                + VISTA).and("e.NSS IS NOT NULL").filtros(desde, hasta, predio, cuenta);
-        return jdbc.query(f.sql() + " GROUP BY " + RUBRO + ", " + MES + " ORDER BY 1, 2",
+        VistaFiltro f = new VistaFiltro("SELECT " + RUBRO + " rubro, " + MES_CONTEO + " mes, COUNT(DISTINCT e.NSS) personas"
+                + VISTA).fechaConteo(FECHA_CONTEO).and(NO_CANCELADA).and("e.NSS IS NOT NULL")
+                .filtros(desde, hasta, predio, cuenta);
+        return jdbc.query(f.sql() + " GROUP BY " + RUBRO + ", " + MES_CONTEO + " ORDER BY 1, 2",
                 (rs, i) -> new Object[]{rs.getString(1), rs.getString(2), rs.getLong(3)}, f.params());
     }
 }

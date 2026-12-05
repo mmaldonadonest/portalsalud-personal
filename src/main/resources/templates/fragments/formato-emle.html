@@ -392,6 +392,9 @@
             <td>
                 <img th:if="${medico != null and medico.firmaDataUri != null}" th:src="${medico.firmaDataUri}" alt="Firma">
                 <div class="linea-firma" th:text="${medico != null} ? ${medico.nombre} + ' CP ' + ${medico.cedula} : 'Dr. Mauricio Cerón Solana CP 5154089'">Dr. Mauricio Cerón Solana CP 5154089</div>
+                <!--/* 3-dic-2026: el medico (Dr. Mauricio Cerón) «Autorizó»; quien realiza el examen «Realizó»
+                     (abajo). Igual que FT-SO-38 (C-093, P-037). */-->
+                <div>Autorizó</div>
             </td>
             <td>
                 <img th:if="${d.firmaTrabajador != null}" th:src="${d.firmaTrabajador}" alt="Firma del trabajador">
@@ -406,9 +409,11 @@
                     <img th:if="${elaboro != null and elaboro.firmaDataUri != null}" th:src="${elaboro.firmaDataUri}" alt="Firma" style="max-height:30px">
                 </div>
                 <div class="linea-firma">
-                    <!--/* 3-nov-2026: "Autorizó" en lugar de "Realizó" (pedido del usuario, todos los impresos) */-->
-                    Autorizó<th:block th:if="${elaboro != null and elaboro.nombre != null and !elaboro.nombre.isBlank()}">: <b th:text="${elaboro.nombre}">Usuario</b></th:block>
+                    <th:block th:if="${elaboro != null and elaboro.nombre != null and !elaboro.nombre.isBlank()}"><b th:text="${elaboro.nombre}">Usuario</b></th:block>
                 </div>
+                <!--/* 3-dic-2026: quien realiza el examen = «Realizó» (antes toda la linea decia «Autorizó»);
+                     el «Autorizó» pasa al medico de arriba. SM lo pidio asi, como FT-SO-38. */-->
+                <div>Realizó</div>
             </td>
             <td class="cert" style="vertical-align:top" th:text="${certificacion}"></td>
         </tr>

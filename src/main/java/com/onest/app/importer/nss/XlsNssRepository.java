@@ -100,8 +100,13 @@ public class XlsNssRepository {
 
     private long abrirLote(LayoutNss layout, String archivo, String checksum, List<ValidadorNss.Registro> registros,
                            int leidas, int errores, String reporte, String usuario) {
-        LocalDate desde = registros.stream().map(r -> r.fecha("FECHA")).min(LocalDate::compareTo).orElse(null);
-        LocalDate hasta = registros.stream().map(r -> r.fecha("FECHA")).max(LocalDate::compareTo).orElse(null);
+        // filter(nonNull): desde el 4-dic-2026 ACCIDENTES puede traer FECHA nula (casos sin fecha de accidente aun).
+        // min/max con orden natural truena NPE si el stream trae nulos; el periodo del lote se calcula con los que si
+        // tienen fecha.
+        LocalDate desde = registros.stream().map(r -> r.fecha("FECHA")).filter(f -> f != null)
+                .min(LocalDate::compareTo).orElse(null);
+        LocalDate hasta = registros.stream().map(r -> r.fecha("FECHA")).filter(f -> f != null)
+                .max(LocalDate::compareTo).orElse(null);
         List<String> predios = registros.stream().map(r -> r.texto("PREDIO")).distinct().toList();
         String predio = predios.size() == 1 ? predios.get(0) : (predios.isEmpty() ? null : "VARIOS");
         GeneratedKeyHolder llave = new GeneratedKeyHolder();
@@ -130,7 +135,9 @@ public class XlsNssRepository {
     private void insertar(LayoutNss layout, long lote, List<ValidadorNss.Registro> registros) {
         List<String> columnas = new ArrayList<>(List.of("LOTE_ID", "ORIGEN_FILA"));
         // Los campos MARCA no tienen columna propia: se guardan juntos en una derivada (SUSTANCIA)
-        layout.campos().stream().filter(c -> c.columna() != null).forEach(c -> columnas.add(c.columna()));
+        layout.campos().stream().filter(c -> c.columna() != null)
+                .filter(c -> !layout.columnasNoGuardadas().contains(c.columna()))
+                .forEach(c -> columnas.add(c.columna()));
         columnas.addAll(layout.columnasDerivadas());
         if (layout.empleado()) {
             // EN_BIOMETRICO: 'N' = el NSS no esta en el biometrico y entro marcado (3-nov-2026,
@@ -234,6 +241,22 @@ public class XlsNssRepository {
                 + "WHERE x.LOTE_ID = ? AND EXISTS (SELECT 1 " + desde + ")", lote);
     }
 
+    /** Un folio ya cargado: donde esta, para decirle al usuario con que renglon choca. */
+    public record FolioCargado(String folio, String predio, LocalDate mes, long lote, int fila) {
+    }
+
+    /**
+     * Folios de incapacidad ya cargados en cargas anteriores (30-nov-2026: no puede haber folios repetidos). Se
+     * leen todos los que tienen folio: la comparacion se hace en Java con la misma normalizacion que el archivo
+     * (AIF-1-2026 = AIF-01-2026). Solo lectura.
+     */
+    public List<FolioCargado> foliosCargados(LayoutNss layout) {
+        return jdbc.query("SELECT FOLIO, PREDIO, TRUNC(FECHA, 'MM') MES, LOTE_ID, ORIGEN_FILA FROM " + layout.tabla()
+                        + " WHERE FOLIO IS NOT NULL",
+                (rs, i) -> new FolioCargado(rs.getString("FOLIO"), rs.getString("PREDIO"),
+                        fechaO(rs.getDate("MES")), rs.getLong("LOTE_ID"), rs.getInt("ORIGEN_FILA")));
+    }
+
     /** Un predio y mes del archivo: cuantos renglones trae y cuantos de cargas anteriores va a sustituir. */
     public record Reemplazo(String predio, LocalDate mes, int nuevos, int existentes) {
     }
@@ -270,19 +293,25 @@ public class XlsNssRepository {
         return res;
     }
 
-    /** Un lote para el historial de la pantalla; {@code archivoId} = el original en SERV_MED_FS_FILE. */
+    /**
+     * Un lote para el historial de la pantalla; {@code archivoId} = el original en SERV_MED_FS_FILE,
+     * {@code rechazadosId} = la bitacora de renglones rechazados (2-dic-2026), null si el lote no dejo ninguno.
+     */
     public record LoteResumen(long id, String layout, String archivo, String predio, LocalDate desde,
                               LocalDate hasta, int leidas, int validas, int duplicadas, int conError,
-                              String estado, java.time.LocalDateTime creado, String creadoPor, Long archivoId) {
+                              String estado, java.time.LocalDateTime creado, String creadoPor, Long archivoId,
+                              Long rechazadosId) {
     }
 
-    /** Ultimos lotes, de la consola y de la pantalla. El original solo existe para los de la pantalla. */
+    /** Ultimos lotes, de la consola y de la pantalla. El original y la bitacora solo existen para los de la pantalla. */
     public List<LoteResumen> ultimosLotes(int maximo, String fileType) {
         return jdbc.query("""
                 SELECT l.ID, l.LAYOUT, l.ARCHIVO, l.PREDIO, l.PERIODO_DESDE, l.PERIODO_HASTA, l.FILAS_LEIDAS,
                        l.FILAS_VALIDAS, l.FILAS_DUPLICADAS, l.FILAS_ERROR, l.ESTADO, l.CREATED_AT, l.CREATED_BY,
                        (SELECT MAX(f.ID) FROM SERV_MED_FS_FILE f WHERE f.FILE_TYPE = ? AND f.STATUS = 'ACTIVE'
-                           AND f.BUSINESS_KEY = 'XLS_LOTE:' || l.ID) ARCHIVO_ID
+                           AND f.BUSINESS_KEY = 'XLS_LOTE:' || l.ID) ARCHIVO_ID,
+                       (SELECT MAX(f.ID) FROM SERV_MED_FS_FILE f WHERE f.FILE_TYPE = ? AND f.STATUS = 'ACTIVE'
+                           AND f.BUSINESS_KEY = 'XLS_LOTE:' || l.ID || ':RECHAZADOS') RECHAZADOS_ID
                   FROM SERV_MED_XLS_LOTE l
                  ORDER BY l.ID DESC
                  FETCH FIRST ? ROWS ONLY""", (rs, i) -> new LoteResumen(rs.getLong("ID"), rs.getString("LAYOUT"),
@@ -290,7 +319,8 @@ public class XlsNssRepository {
                 fechaO(rs.getDate("PERIODO_HASTA")), rs.getInt("FILAS_LEIDAS"), rs.getInt("FILAS_VALIDAS"),
                 rs.getInt("FILAS_DUPLICADAS"), rs.getInt("FILAS_ERROR"), rs.getString("ESTADO"),
                 rs.getTimestamp("CREATED_AT").toLocalDateTime(), rs.getString("CREATED_BY"),
-                rs.getObject("ARCHIVO_ID") == null ? null : rs.getLong("ARCHIVO_ID")), fileType, maximo);
+                rs.getObject("ARCHIVO_ID") == null ? null : rs.getLong("ARCHIVO_ID"),
+                rs.getObject("RECHAZADOS_ID") == null ? null : rs.getLong("RECHAZADOS_ID")), fileType, fileType, maximo);
     }
 
     public boolean esArchivoDeCarga(long archivoId, String fileType) {

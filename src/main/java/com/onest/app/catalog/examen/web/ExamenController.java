@@ -338,8 +338,15 @@ public class ExamenController {
         if ("Apto condicionado".equals(dictamen) || "Apto restringido".equals(dictamen)) {
             return null;
         }
-        return "La carta compromiso solo aplica con dictamen Apto condicionado o Apto restringido. Dictamen guardado: "
-                + (dictamen.isEmpty() ? "ninguno" : dictamen) + ". Si lo acabas de cambiar, guarda el examen primero.";
+        // 5-dic-2026 (usuario): «imprimir siempre». Si en el examen guardado se marco «Requiere carta compromiso»
+        // (tag EXM_CARTA_COMPROMISO = SI), la carta se puede imprimir con cualquier dictamen, incluido Apto: a veces
+        // es apto y aun asi se ocupa. Es la misma bandera que los chips de Pruebas adicionales y la casilla del dictamen.
+        if ("SI".equalsIgnoreCase(d.v("EXM_CARTA_COMPROMISO").trim())) {
+            return null;
+        }
+        return "La carta compromiso aplica con dictamen Apto condicionado o Apto restringido, o cuando marcas "
+                + "«Requiere carta compromiso». Dictamen guardado: " + (dictamen.isEmpty() ? "ninguno" : dictamen)
+                + ". Si lo acabas de cambiar o marcar, guarda el examen primero.";
     }
 
     /** Shell del examen: navegacion de secciones + contenedor in-page. */

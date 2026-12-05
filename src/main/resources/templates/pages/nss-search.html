@@ -1071,7 +1071,45 @@
 
             // FT-SO-25 Carta compromiso (20-oct-2026): se ve con dictamen condicionado o restringido y se HABILITA
             // solo cuando ese dictamen ya esta guardado (data-guardado del select, que guardarExamen actualiza).
-            function exCartaAplica(v) { return v === 'apto_condicionado' || v === 'apto_restringido'; }
+            // 5-dic-2026 (usuario): «Carta compromiso» es una marca compartida (tag EXM_CARTA_COMPROMISO = SI/NO) que se
+            // ve en Pruebas adicionales (chips) y junto al dictamen (casilla). Un solo dato: al cambiar en un lugar se
+            // refleja en el otro. Con SI la carta FT-SO-25 se puede imprimir con cualquier dictamen (antes solo
+            // condicionado/restringido): a veces es apto y aun asi se ocupa.
+            function cartaFlagSI() {
+                var h = document.querySelector('input.carta-flag');
+                return !!h && h.value === 'SI';
+            }
+            function exCartaAplica(v) { return v === 'apto_condicionado' || v === 'apto_restringido' || cartaFlagSI(); }
+            // Refresca el bloque de imprimir (visibilidad y habilitado) segun el dictamen y la marca
+            function exCartaRefrescar() {
+                var sel = document.querySelector('select[name="SERV_MED_RESULTADO_EXAMEN.DICTAMEN"]');
+                if (sel && window.exCartaVisible) { window.exCartaVisible(sel); }
+            }
+            window.exCartaRefrescar = exCartaRefrescar;
+            // Pone la marca en TODOS los controles (chips + casilla), guarda una sola vez y refresca el boton
+            function cartaSet(valor) {
+                var v = (valor === 'SI') ? 'SI' : (valor === 'NO' ? 'NO' : '');
+                var cambio = false;
+                document.querySelectorAll('input.carta-flag').forEach(function (h) {
+                    if (h.value !== v) { h.value = v; cambio = true; }
+                });
+                document.querySelectorAll('[data-carta-req]').forEach(function (b) {
+                    b.classList.toggle('activo', b.getAttribute('data-carta-req') === v);
+                });
+                document.querySelectorAll('input.carta-check').forEach(function (c) { c.checked = (v === 'SI'); });
+                if (cambio) {
+                    var h0 = document.querySelector('input.carta-flag');
+                    if (h0) { h0.dispatchEvent(new Event('change', { bubbles: true })); }
+                }
+                exCartaRefrescar();
+            }
+            // Chips «¿Lo requiere?»: clic en el activo lo quita (queda sin marcar)
+            window.cartaRequiere = function (btn) {
+                var quitar = btn.classList.contains('activo');
+                cartaSet(quitar ? '' : btn.getAttribute('data-carta-req'));
+            };
+            // Casilla junto al dictamen
+            window.cartaCheck = function (chk) { cartaSet(chk.checked ? 'SI' : 'NO'); };
             window.exCartaVisible = function (sel) {
                 var carta = sel.parentElement.querySelector('.ex-carta');
                 if (!carta) { return; }
@@ -2004,6 +2042,10 @@
             }
             new MutationObserver(function () {
                 document.querySelectorAll('.exsec[data-emni]:not([data-emni-ok])').forEach(exSecMarcarEmni);
+                // 5-dic-2026: al aparecer el dictamen, refresca el boton de la carta por si «Requiere carta compromiso»
+                // ya viene marcado (con Si se imprime aunque sea apto). Una sola vez por select (data-carta-init).
+                var selCarta = document.querySelector('select[name="SERV_MED_RESULTADO_EXAMEN.DICTAMEN"]:not([data-carta-init])');
+                if (selCarta) { selCarta.setAttribute('data-carta-init', ''); if (window.exCartaRefrescar) { window.exCartaRefrescar(); } }
             }).observe(document.body, { childList: true, subtree: true });
             ['input', 'change'].forEach(function (evt) {
                 document.addEventListener(evt, function (e) {

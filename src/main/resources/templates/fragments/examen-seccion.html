@@ -247,13 +247,18 @@
         <th:block th:each="it : ${items}" th:if="${it.type == 'PRUEBA_ADIC'}">
             <th:block th:replace="~{fragments/pruebas-adicionales :: captura(${it})}"></th:block>
         </th:block>
+        <!--/* 5-dic-2026 (usuario): «Carta compromiso» (chips Si/No) en Pruebas adicionales; misma bandera que la
+             casilla del dictamen */-->
+        <th:block th:each="it : ${items}" th:if="${it.type == 'CARTA' and seccion == T(com.onest.app.catalog.examen.service.PruebasAdicionales).SECCION}">
+            <th:block th:replace="~{fragments/pruebas-adicionales :: carta(${it})}"></th:block>
+        </th:block>
         <div class="row g-3" th:unless="${seccion == 'Inmunizaciones' or seccion == 'Dientes' or seccion == 'Antecedentes de la incapacidad' or seccion == T(com.onest.app.catalog.examen.service.Osteomuscular).SECCION
                                          or seccion == T(com.onest.app.catalog.examen.service.PruebasAdicionales).SECCION}">
             <!-- la pregunta de pension (SINO_TEXTO) es larga: va a todo el ancho -->
             <div th:each="it : ${items}" th:unless="${it.type == 'OCULTO'}"
                  th:class="${it.type == 'SINO_TEXTO'} ? 'col-12' : 'col-md-6'"
                  th:classappend="${T(com.onest.app.catalog.examen.service.VisibilidadTipo).clases(it.fieldName)}">
-                <label class="form-label mb-1" th:text="${it.label}">Campo</label>
+                <label class="form-label mb-1" th:unless="${it.type == 'CARTA'}" th:text="${it.label}">Campo</label>
 
                 <!-- OPCION (13-oct-2026): una opcion entre botones, mismos valores que el select del PHP
                      (formsEFis/EFis.html) y los chips del examen inicial. Clic en la activa la desmarca. -->
@@ -348,6 +353,17 @@
                 <input th:if="${it.type == 'DATE'}" type="date" class="form-control form-control-sm"
                        th:name="${it.fieldName}" th:value="${it.value}">
 
+                <!-- 5-dic-2026 (usuario): «Requiere carta compromiso» junto al dictamen. Misma bandera que los chips
+                     de Pruebas adicionales (el hidden lleva el mismo name = mismo tag). Con Sí se habilita imprimir la
+                     carta FT-SO-25 aunque sea apto; cartaCheck() la sincroniza y refresca el botón. -->
+                <div th:if="${it.type == 'CARTA'}" class="carta-flag-wrap form-check">
+                    <input type="hidden" class="carta-flag" data-opcional th:name="${it.fieldName}" th:value="${it.value}">
+                    <input class="form-check-input carta-check" type="checkbox" th:id="${'cartaChk_' + #strings.replace(it.fieldName, '.', '_')}"
+                           th:checked="${it.value == 'SI'}" onchange="cartaCheck(this);">
+                    <label class="form-check-label" th:for="${'cartaChk_' + #strings.replace(it.fieldName, '.', '_')}">
+                        Requiere carta compromiso (FT-SO-25)</label>
+                </div>
+
                 <!-- Diagnostico actual (29-oct-2026): editable; el buscador ICD agrega claves al final sin borrar lo
                      escrito (addIcd). Sigue obligatorio para guardar un dictamen (guardarExamen en nss-search.html). -->
                 <!-- C-003 / P-056 (20-nov-2026): la seccion Diagnostico trae tambien «Especificacion» (tag, max. 250);
@@ -419,7 +435,9 @@
         <button type="button" class="btn btn-sm btn-outline-secondary" data-val="si"
                 th:classappend="${esSi} ? 'activo' : ''" onclick="exSinoTexto(this);">Sí</button>
     </div>
-    <input type="text" class="form-control form-control-sm" placeholder="¿Cuál? (ST2, ST7, RT1, pensión...)"
+    <!--/* 3-dic-2026: maxlength 100 = lo que acepta SERV_MED_ANT_LABORALES.PENSION (ensanchada de 20).
+         Antes un detalle largo tronaba PR_SERVICIO_MED_EXAMEN2 (ORA-06502) al finalizar. */-->
+    <input type="text" class="form-control form-control-sm" placeholder="¿Cuál? (ST2, ST7, RT1, pensión...)" maxlength="100"
            th:value="${esSi and up != 'SI'} ? ${raw} : (${esNo} ? 'NEGADO' : '')" th:disabled="${!esSi}" oninput="exSinoTextoDetalle(this);">
 </div>
 <!--

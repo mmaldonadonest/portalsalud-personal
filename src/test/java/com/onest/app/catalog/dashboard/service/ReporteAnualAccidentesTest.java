@@ -60,8 +60,8 @@ class ReporteAnualAccidentesTest {
         assertEquals(new BigDecimal("1260.00"), aifa.d(aifa.costo, "IMPROCEDENTE|TRAYECTO"));
         assertEquals(1, aifa.n(aifa.causa, "ACCID VIAL"));
         assertEquals(2, aifa.suma(aifa.causa), "la baja sin causa no cuenta en causas");
-        assertEquals(1, aifa.n(aifa.status, "BAJA INCONCLUSO"));
-        assertEquals(new BigDecimal("1500.00"), aifa.d(aifa.costoStatus, "BAJA INCONCLUSO"));
+        assertEquals(1, aifa.n(aifa.status, "JURIDICO (BAJA INCONCLUSO)"));
+        assertEquals(new BigDecimal("1500.00"), aifa.d(aifa.costoStatus, "JURIDICO (BAJA INCONCLUSO)"));
     }
 
     @Test
@@ -82,7 +82,8 @@ class ReporteAnualAccidentesTest {
 
     @Test
     void normaliza() {
-        assertEquals("BAJA INCONCLUSO", ReporteAnualAccidentes.status("BAJA_INCONCLUSO"));
+        assertEquals("JURIDICO (BAJA INCONCLUSO)", ReporteAnualAccidentes.status("BAJA_INCONCLUSO"));
+        assertEquals("JURIDICO (BAJA INCONCLUSO)", ReporteAnualAccidentes.status("JURIDICO (BAJA INCONCLUSO)"));
         assertEquals("CALIFICADO", ReporteAnualAccidentes.status(" calificado "));
         assertEquals("Sin dato", ReporteAnualAccidentes.status("OTRA COSA"));
         assertEquals("GOLPE DIRECTO CON O POR OBJETO", ReporteAnualAccidentes.causa("GOLPE_DIRECTO"));

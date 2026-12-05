@@ -2579,10 +2579,11 @@
                     <img th:if="${medico != null and medico.firmaDataUri != null}" th:src="${medico.firmaDataUri}" class="img-fluid" width="70px" alt="Firma">
                     <br>
                     <hr>
-                <!--/* 3-nov-2026: "Autorizó" en lugar de "Realizó" (pedido del usuario, todos los impresos) */-->
+                <!--/* 3-dic-2026: el medico «Autorizó»; quien realiza el examen «Realizó» (antes «Elaboró»).
+                     SM lo pidio asi, igual que FT-SO-38. */-->
                 <p class="footerTxt">Autorizó</p>
                 <p class="footerTxt" th:if="${elaboro != null}" style="margin-top:6px">
-                    Elaboró: <b th:text="${elaboro.nombre}">Usuario</b>
+                    Realizó: <b th:text="${elaboro.nombre}">Usuario</b>
                     <img th:if="${elaboro.firmaDataUri != null}" th:src="${elaboro.firmaDataUri}" alt="Firma" style="max-height:34px; vertical-align:middle; margin-left:6px">
                 </p>
                 <!--/* 21-oct-2026: el folio ya no se imprime (los formatos no lo contemplan); queda como bitacora interna. */-->

@@ -56,13 +56,18 @@ public final class CatalogosNss {
         // originales y que usa la grafica de edades del portal (Normalizador.rangoEdad)
         CATALOGOS.put("RANGO_EDAD", List.of("18-25", "26-35", "36-45", "46-55", "55+"));
         CATALOGOS.put("RUBRO_INCAP", List.of("IMSS", "INTERNA"));
-        CATALOGOS.put("RAMO_INCAPACIDADES", List.of("EG", "MAT", "RT1", "RT2"));
+        // 4-dic-2026 (SM): CANCELADA se ACEPTA y se guarda. El IMSS cancela incapacidades y SM no puede borrarlas del
+        // archivo; "no importa que no la cuente". Se carga pero NO suma en el tablero (se excluye en
+        // VistaIncapacidadRepository); queda en la tabla para consultarla/exportarla despues (RAMO = 'CANCELADA').
+        CATALOGOS.put("RAMO_INCAPACIDADES", List.of("EG", "MAT", "RT1", "RT2", "CANCELADA"));
         CATALOGOS.put("TIPO_INCAP", List.of("I", "S", "MAT"));
         CATALOGOS.put("SI_NO", List.of("SI", "NO"));
         CATALOGOS.put("TIPO_RIESGO", List.of("LABORAL", "TRAYECTO"));
         CATALOGOS.put("CAUSA_RT", List.of("ACCID VIAL", "AGRESION / ASALTO", "CAIDA",
                 "GOLPE DIRECTO CON O POR OBJETO", "HERIDA", "LESION ERGONOMICA", "OTRO (IMPROCEDENTE)"));
-        CATALOGOS.put("ESTATUS_ACCIDENTE", List.of("PENDIENTE", "CALIFICADO", "IMPROCEDENTE", "BAJA INCONCLUSO"));
+        // 2-dic-2026 (SM «6 ACCIDENTABILIDAD 2026», decision del usuario): el 4to rubro es «JURIDICO (BAJA
+        // INCONCLUSO)», no «BAJA INCONCLUSO». El dashboard sigue juntando aqui lo capturado antes (BAJA_INCONCLUSO).
+        CATALOGOS.put("ESTATUS_ACCIDENTE", List.of("PENDIENTE", "CALIFICADO", "IMPROCEDENTE", "JURIDICO (BAJA INCONCLUSO)"));
         CATALOGOS.put("STATUS_CASO", List.of("PENDIENTE", "CONCLUIDO", "BAJA"));
 
         // 12-oct-2026, de docs/09102026/corregidos/ (pos incapacidad y antidoping)
@@ -123,14 +128,19 @@ public final class CatalogosNss {
             // 19-nov-2026 (decision del usuario): el dictamen con espacio, como lo escribe SM en su catalogo y en
             // «2 EXAMEN NUEVO INGRESO 2026»; se guarda con guion bajo, que es lo que leen las graficas
             "DICTAMEN", Map.of(
-                    "APTO CONDICIONADO", "APTO_CONDICIONADO", "APTO RESTRINGIDO", "APTO_RESTRINGIDO", "NO APTO", "NO_APTO"));
+                    "APTO CONDICIONADO", "APTO_CONDICIONADO", "APTO RESTRINGIDO", "APTO_RESTRINGIDO", "NO APTO", "NO_APTO"),
+            // 1-dic-2026 (decision del usuario): «5 INCAPACIDADES 2026» de SM escribe el rubro abreviado en las 230
+            // internas; se guarda INTERNA, que es lo que lee la grafica por ramo
+            "RUBRO_INCAP", Map.of(
+                    "INT", "INTERNA"));
 
     /**
-     * Catalogos cuya equivalencia entra sin aviso por renglon: el genero y el rango de edad vienen en TODOS los renglones y un
+     * Catalogos cuya equivalencia entra sin aviso por renglon: el genero, el rango de edad y el rubro vienen en TODOS los renglones y un
      * aviso por cada uno taparia los avisos que si importan en «Entran con ajuste».
      */
     public static boolean avisaEquivalencia(String catalogo) {
-        return !"GENERO".equals(catalogo) && !"RANGO_EDAD".equals(catalogo) && !"DICTAMEN".equals(catalogo);
+        return !"GENERO".equals(catalogo) && !"RANGO_EDAD".equals(catalogo) && !"DICTAMEN".equals(catalogo)
+                && !"RUBRO_INCAP".equals(catalogo);
     }
 
     /** Valor que no se puede traducir sin adivinar: el motivo del rechazo (vacio si no es el caso). */
@@ -138,6 +148,7 @@ public final class CatalogosNss {
         if ("GENERO".equals(catalogo) && "M".equals(clave(valor))) {
             return Optional.of("«M» es ambiguo (masculino o mujer): usar FEM o MASC, F o H, MUJER u HOMBRE");
         }
+        // 4-dic-2026 (SM): CANCELADA YA NO se rechaza; es un RAMO valido que se guarda sin contar (ver RAMO_INCAPACIDADES).
         return Optional.empty();
     }
 
@@ -188,11 +199,14 @@ public final class CatalogosNss {
                 .findFirst();
     }
 
-    /** Para el mensaje de error: los valores validos, abreviados si son muchos. */
+    /**
+     * Para el mensaje de error: los valores validos. Completos hasta 30 (1-dic-2026: AREA tiene 20 y cortada en 8
+     * escondia justo OPERACION, la que se buscaba); solo un catalogo enorme se abrevia.
+     */
     public static String validos(String catalogo) {
         List<String> lista = CATALOGOS.getOrDefault(catalogo, List.of());
-        return lista.size() <= 8 ? String.join(", ", lista)
-                : String.join(", ", lista.subList(0, 8)) + "...";
+        return lista.size() <= 30 ? String.join(", ", lista)
+                : String.join(", ", lista.subList(0, 30)) + "...";
     }
 
     /** Normaliza para comparar: sin acentos, mayusculas, sin espacios alrededor de "/" ni dobles. */

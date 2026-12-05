@@ -20,17 +20,29 @@ final class VistaFiltro {
     private final StringBuilder sql;
     private final List<Object> params = new ArrayList<>();
     private boolean conWhere;
+    /** Columna por la que se corta el periodo (desde/hasta). Por defecto la fecha de la vista; ver {@link #fechaConteo}. */
+    private String fechaCol = "e.FECHA";
 
     VistaFiltro(String base) {
         this.sql = new StringBuilder(base);
     }
 
+    /**
+     * 4-dic-2026: cambia la columna con la que se corta el periodo (desde/hasta). Lo usan las incapacidades para
+     * contar por la fecha de TERMINO (COALESCE(FECHA_TERMINO, FECHA)) en vez de la de inicio. Llamar ANTES de
+     * {@link #filtros}. Los demas tableros no lo usan y siguen cortando por e.FECHA.
+     */
+    VistaFiltro fechaConteo(String columna) {
+        this.fechaCol = columna;
+        return this;
+    }
+
     VistaFiltro filtros(LocalDate desde, LocalDate hasta, String predio, String cuenta) {
         if (desde != null) {
-            and("e.FECHA >= ?", java.sql.Date.valueOf(desde));
+            and(fechaCol + " >= ?", java.sql.Date.valueOf(desde));
         }
         if (hasta != null) {
-            and("e.FECHA <= ?", java.sql.Date.valueOf(hasta));
+            and(fechaCol + " <= ?", java.sql.Date.valueOf(hasta));
         }
         if (predio != null && !predio.isBlank()) {
             // "Sin asignar" es seleccionable a proposito: muestra lo que falta por mapear

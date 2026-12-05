@@ -674,6 +674,10 @@
                         <th:block th:each="it : ${s.items}" th:if="${it.type == 'PRUEBA_ADIC'}">
                             <th:block th:replace="~{fragments/pruebas-adicionales :: captura(${it})}"></th:block>
                         </th:block>
+                        <!--/* 5-dic-2026 (usuario): «Carta compromiso» (chips Si/No), misma bandera que la casilla del dictamen */-->
+                        <th:block th:each="it : ${s.items}" th:if="${it.type == 'CARTA'}">
+                            <th:block th:replace="~{fragments/pruebas-adicionales :: carta(${it})}"></th:block>
+                        </th:block>
 
                         <!-- Resto: texto / fecha / area / resultado en cuadricula -->
                         <div class="exini-grid" th:if="${!esDientes and !esExploracion and !esApnp and s.nombre != 'Inmunizaciones'}" th:with="otros=${s.items.?[type != 'SINO']}">

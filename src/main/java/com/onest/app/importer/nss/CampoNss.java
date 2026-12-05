@@ -103,6 +103,11 @@ public record CampoNss(String encabezado, String columna, Tipo tipo, int maximo,
         return new CampoNss(encabezado, columna, Tipo.TEXTO, maximo, null, true, false, null);
     }
 
+    /** Texto obligatorio cuyo encabezado tambien se acepta con otro nombre (NOMBRE (S) o el concatenado NOMBRE). */
+    static CampoNss textoObligatorio(String encabezado, String alias, String columna, int maximo) {
+        return new CampoNss(encabezado, columna, Tipo.TEXTO, maximo, null, true, false, alias);
+    }
+
     static CampoNss entero(String encabezado, String columna, boolean obligatorio) {
         return new CampoNss(encabezado, columna, Tipo.ENTERO, 0, null, obligatorio, false, null);
     }
@@ -122,6 +127,21 @@ public record CampoNss(String encabezado, String columna, Tipo tipo, int maximo,
 
     static CampoNss decimal(String encabezado, String columna) {
         return new CampoNss(encabezado, columna, Tipo.DECIMAL, 0, null, false, false, null);
+    }
+
+    /** Monto cuyo encabezado tambien se acepta con otro nombre («COSTOS ENF GRAL» del formato de SM, 30-nov-2026). */
+    static CampoNss decimal(String encabezado, String alias, String columna) {
+        return new CampoNss(encabezado, columna, Tipo.DECIMAL, 0, null, false, false, alias);
+    }
+
+    /** Monto opcional que el formato de SM no trae (COSTO TOTAL, 30-nov-2026): si no viene, se calcula o queda vacio. */
+    static CampoNss decimalQuePuedeFaltar(String encabezado, String alias, String columna) {
+        return new CampoNss(encabezado, columna, Tipo.DECIMAL, 0, null, false, false, alias, true);
+    }
+
+    /** Entero obligatorio con encabezado alterno («DIAS DE INCAPACIDAD (DIAS SUBSIDIADOS)», 30-nov-2026). */
+    static CampoNss enteroObligatorio(String encabezado, String alias, String columna) {
+        return new CampoNss(encabezado, columna, Tipo.ENTERO, 0, null, true, false, alias);
     }
 
     /** Monto que puede venir negativo en el Excel del servicio medico: entra y se avisa. */

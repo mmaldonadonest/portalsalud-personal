@@ -575,10 +575,18 @@
                 mostrarTab(tabActiva);
 
                 var validado = t.estado === 'VALIDADO';
+                // Regla todo-o-nada (4-dic-2026): INCAPACIDADES, ACCIDENTES y MATERNIDAD. Si trae renglones que no
+                // entran, no se puede cargar; se oculta el boton y se avisa. El servidor lo vuelve a bloquear por si acaso.
+                var todoONada = (r.layout === 'INCAPACIDADES' || r.layout === 'ACCIDENTES' || r.layout === 'MATERNIDAD');
+                var bloqueaConError = todoONada && renglonesError > 0;
                 document.getElementById('btnErrores').hidden = !totalFilas;
                 document.getElementById('btnDescartar').hidden = !validado;
-                document.getElementById('btnCargar').hidden = !(validado && !r.motivoRechazo && r.validas > 0);
+                document.getElementById('btnCargar').hidden = !(validado && !r.motivoRechazo && r.validas > 0) || bloqueaConError;
                 document.getElementById('btnForzar').hidden = !(cargado && r.omitido);
+                if (validado && bloqueaConError) {
+                    estado('Este archivo se carga completo o no se carga: hay ' + numero(renglonesError)
+                        + ' renglón(es) con error. Corrígelos en tu archivo y vuelve a validar antes de cargar.', 'error');
+                }
             }
 
             var ENTRO_COMO = 'Entró como ';
@@ -665,11 +673,16 @@
                             ? '<a href="' + API + '/archivos/' + l.archivoId + '" title="Descargar el original"><i class="ri-download-2-line"></i> ' + nombre + '</a>'
                             : nombre;
                         var periodo = l.desde ? dia(l.desde) + (l.hasta && l.hasta !== l.desde ? ' a ' + dia(l.hasta) : '') : '';
+                        // La bitacora de rechazados (2-dic-2026): el conteo de errores es un link para bajar el
+                        // Excel con los renglones que no entraron y por que, para aclararlos despues
+                        var errorCelda = l.rechazadosId
+                            ? '<a href="' + API + '/archivos/' + l.rechazadosId + '" title="Descargar los renglones rechazados">' + numero(l.conError) + ' <i class="ri-download-2-line"></i></a>'
+                            : numero(l.conError);
                         return '<tr><td class="mono">' + l.id + '</td><td class="mono">' + escapar(fecha(l.creado)) + '</td>'
                             + '<td>' + escapar(l.layout) + '</td><td>' + archivoCelda + '</td><td>' + escapar(l.predio || '') + '</td>'
                             + '<td class="mono">' + escapar(periodo) + '</td><td class="num">' + numero(l.leidas) + '</td>'
                             + '<td class="num">' + numero(l.validas) + '</td><td class="num">' + numero(l.duplicadas) + '</td>'
-                            + '<td class="num">' + numero(l.conError) + '</td>'
+                            + '<td class="num">' + errorCelda + '</td>'
                             + '<td><span class="est est--' + escapar(l.estado) + '">' + escapar(l.estado) + '</span></td>'
                             + '<td class="fs-11">' + escapar(l.creadoPor || '') + '</td></tr>';
                     }).join(''));

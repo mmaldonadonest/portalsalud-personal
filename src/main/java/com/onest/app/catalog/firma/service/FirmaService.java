@@ -19,15 +19,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Firmas digitalizadas (paso 8, 20-oct-2026): cada persona registra SU firma (dibujada o imagen),
- * acepta el aviso de privacidad y puede revocarla; un administrador puede cargar una firma existente,
- * que queda PENDIENTE hasta que su dueno acepte el aviso, y puede desactivar firmas. La imagen se
- * limpia (ImagenFirma), se cifra (CifradoFirma) y va al almacen de archivos; nunca tiene direccion
- * propia: solo sale como data URI dentro de la pagina o del impreso.
+ * Firmas digitalizadas (paso 8, 20-oct-2026): cada persona registra SU firma (dibujada o imagen) y
+ * puede revocarla; un administrador puede cargar una firma existente, que queda PENDIENTE hasta que su
+ * dueno la active, y puede desactivar firmas. La imagen se limpia (ImagenFirma), se cifra (CifradoFirma)
+ * y va al almacen de archivos; nunca tiene direccion propia: solo sale como data URI dentro de la
+ * pagina o del impreso.
  *
- * <p>Una firma se imprime solo si: hay llave, esta VIGENTE, su dueno acepto la version vigente del
- * aviso y sigue activo en el biometrico (EMP_STATUS = 0). Si algo falla, el impreso sale con la linea
- * para firmar a mano: nunca se rompe la impresion por la firma.
+ * <p>3-dic-2026: el aviso de privacidad se RETIRO de la carga de firma (decision de SM: no aplica aqui;
+ * el aviso legal es el FT-SO-32 que va impreso con el examen). Registrar/activar una firma ya no pide
+ * aceptar ningun aviso.
+ *
+ * <p>Una firma se imprime solo si: hay llave, esta VIGENTE y su dueno sigue activo en el biometrico
+ * (EMP_STATUS = 0). Si algo falla, el impreso sale con la linea para firmar a mano: nunca se rompe la
+ * impresion por la firma.
  */
 @Service
 public class FirmaService {
@@ -69,29 +73,26 @@ public class FirmaService {
     }
 
     public MiFirma miFirma(String usuario) {
-        Optional<Aviso> aviso = repo.avisoVigente();
         Optional<Firma> vigente = repo.enEstado(usuario, "VIGENTE");
         Optional<Firma> pendiente = repo.enEstado(usuario, "PENDIENTE");
-        boolean reaceptar = vigente.isPresent() && aviso.isPresent()
-                && !Integer.valueOf(aviso.get().version()).equals(vigente.get().avisoVersion());
-        return new MiFirma(cifrado.habilitado(), aviso, vigente, pendiente,
+        // 3-dic-2026: sin aviso en la carga de firma -> nunca hay que "reaceptar" y el aviso va vacio.
+        return new MiFirma(cifrado.habilitado(), Optional.empty(), vigente, pendiente,
                 vigente.map(this::dataUriSegura).orElse(null), pendiente.map(this::dataUriSegura).orElse(null),
-                activoSeguro(usuario), reaceptar);
+                activoSeguro(usuario), false);
     }
 
-    /** La persona registra su propia firma (dibujo o imagen) aceptando el aviso vigente. */
+    /** La persona registra su propia firma (dibujo o imagen). Ya no se pide aceptar ningun aviso. */
     @Transactional
-    public void registrarPropia(String usuario, String nombre, byte[] original, String origen, int avisoVersionLeida,
+    public void registrarPropia(String usuario, String nombre, byte[] original, String origen,
                                 HttpServletRequest request) {
-        Aviso aviso = exigirAviso(avisoVersionLeida);
         long fileId = guardarCifrada(usuario, ImagenFirma.normalizar(original), usuario);
         repo.enEstado(usuario, "PENDIENTE").ifPresent(f -> repo.cambiarEstado(f.id(), "PENDIENTE", "SUSTITUIDA", usuario,
                 "La persona registro su propia firma"));
         repo.enEstado(usuario, "VIGENTE").ifPresent(f -> repo.cambiarEstado(f.id(), "VIGENTE", "SUSTITUIDA", usuario,
                 "La persona registro una firma nueva"));
-        long id = repo.insertar(usuario, nombre, fileId, origen, "VIGENTE", aviso.version(), ip(request), usuario);
+        long id = repo.insertar(usuario, nombre, fileId, origen, "VIGENTE", null, ip(request), usuario);
         auditoria.registrar(MODULO, "create", "Firma digitalizada", usuario,
-                "Registro su firma (" + origen + ", id " + id + ") aceptando el aviso v" + aviso.version(), request);
+                "Registro su firma (" + origen + ", id " + id + ")", request);
     }
 
     /** Un administrador carga una firma existente (escaneo); queda PENDIENTE hasta que su dueno acepte el aviso. */
@@ -110,24 +111,17 @@ public class FirmaService {
                 "Firma cargada por administrador (id " + id + "); pendiente de que su dueno acepte el aviso", request);
     }
 
-    /** El dueno acepta el aviso: su firma pendiente pasa a VIGENTE, o su vigente queda al dia con el aviso nuevo. */
+    /** El dueno activa la firma que un administrador le cargo: pasa de PENDIENTE a VIGENTE. Sin aviso. */
     @Transactional
-    public void aceptar(String usuario, int avisoVersionLeida, HttpServletRequest request) {
-        Aviso aviso = exigirAviso(avisoVersionLeida);
-        Optional<Firma> pendiente = repo.enEstado(usuario, "PENDIENTE");
-        if (pendiente.isPresent()) {
-            repo.enEstado(usuario, "VIGENTE").ifPresent(f -> repo.cambiarEstado(f.id(), "VIGENTE", "SUSTITUIDA", usuario,
-                    "Activo la firma cargada por un administrador"));
-            repo.aceptar(pendiente.get().id(), aviso.version(), ip(request), usuario, "VIGENTE");
-            auditoria.registrar(MODULO, "update", "Firma digitalizada", usuario,
-                    "Acepto el aviso v" + aviso.version() + " y activo la firma " + pendiente.get().id(), request);
-            return;
-        }
-        Firma vigente = repo.enEstado(usuario, "VIGENTE")
-                .orElseThrow(() -> new IllegalArgumentException("No tienes una firma registrada."));
-        repo.aceptar(vigente.id(), aviso.version(), ip(request), usuario, "VIGENTE");
+    public void aceptar(String usuario, HttpServletRequest request) {
+        Firma pendiente = repo.enEstado(usuario, "PENDIENTE")
+                .orElseThrow(() -> new IllegalArgumentException("No tienes una firma pendiente por activar."));
+        repo.enEstado(usuario, "VIGENTE").ifPresent(f -> repo.cambiarEstado(f.id(), "VIGENTE", "SUSTITUIDA", usuario,
+                "Activo la firma cargada por un administrador"));
+        repo.cambiarEstado(pendiente.id(), "PENDIENTE", "VIGENTE", usuario,
+                "Activo la firma cargada por un administrador");
         auditoria.registrar(MODULO, "update", "Firma digitalizada", usuario,
-                "Acepto el aviso v" + aviso.version() + " para la firma " + vigente.id(), request);
+                "Activo la firma cargada por un administrador " + pendiente.id(), request);
     }
 
     /** El dueno retira su permiso: su firma deja de salir en formatos nuevos. */
@@ -156,7 +150,7 @@ public class FirmaService {
     }
 
     /**
-     * Firma para imprimir, solo si cumple todo (llave, VIGENTE, aviso vigente aceptado, empleado activo).
+     * Firma para imprimir, solo si cumple todo (llave, VIGENTE, empleado activo).
      * Nunca lanza: ante cualquier problema el impreso sale con la linea para firmar a mano.
      */
     public Optional<FirmaImpresa> paraImprimir(String usuario) {
@@ -165,9 +159,7 @@ public class FirmaService {
         }
         try {
             Optional<Firma> f = repo.enEstado(usuario.trim(), "VIGENTE");
-            Optional<Aviso> aviso = repo.avisoVigente();
-            if (f.isEmpty() || aviso.isEmpty() || !Integer.valueOf(aviso.get().version()).equals(f.get().avisoVersion())
-                    || !repo.empleadoActivo(usuario.trim())) {
+            if (f.isEmpty() || !repo.empleadoActivo(usuario.trim())) {
                 return Optional.empty();
             }
             return Optional.ofNullable(dataUriSegura(f.get())).map(uri -> new FirmaImpresa(f.get().id(), uri));
@@ -192,18 +184,6 @@ public class FirmaService {
     }
 
     // ---- internos ----
-
-    private Aviso exigirAviso(int versionLeida) {
-        Aviso aviso = repo.avisoVigente()
-                .orElseThrow(() -> new IllegalArgumentException("Todavía no hay aviso de privacidad publicado; no se pueden registrar firmas."));
-        if (aviso.version() != versionLeida) {
-            throw new IllegalArgumentException("El aviso de privacidad cambió mientras lo leías; vuelve a cargar la página.");
-        }
-        if (!cifrado.habilitado()) {
-            throw new IllegalArgumentException("Las firmas digitalizadas están apagadas en este servidor (falta la llave).");
-        }
-        return aviso;
-    }
 
     private long guardarCifrada(String dueno, byte[] png, String quien) {
         if (!cifrado.habilitado()) {

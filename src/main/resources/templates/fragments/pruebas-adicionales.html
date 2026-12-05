@@ -92,6 +92,29 @@
     </div>
 </div>
 
+<!--/*
+  5-dic-2026 (usuario): «Carta compromiso» (FT-SO-25) entre las pruebas adicionales, solo la marca «¿Lo requiere?».
+  Es la MISMA bandera que la casilla junto al dictamen (un solo dato): el tag EXM_CARTA_COMPROMISO guarda SI/NO. No
+  tiene captura ni impreso propio aqui; con SI se habilita imprimir la carta FT-SO-25 (abajo, en el dictamen) aunque
+  sea apto. El hidden lleva data-opcional (no cuenta en el avance). cartaRequiere()/cartaSet() (nss-search) sincronizan
+  los chips con la casilla y refrescan el boton de imprimir.
+*/-->
+<div th:fragment="carta(it)" class="pa carta-flag-wrap" th:with="val=${it.value}">
+    <input type="hidden" class="carta-flag" data-opcional th:name="${it.fieldName}" th:value="${val}">
+    <div class="pa-enc">
+        <div class="pa-titulo"><span class="pa-codigo">FT-SO-25</span> Carta compromiso</div>
+        <div class="pa-req">
+            <span class="fs-sm me-2">¿Lo requiere?</span>
+            <div class="exini-chips">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-carta-req="SI"
+                        th:classappend="${val == 'SI'} ? 'activo' : ''" onclick="cartaRequiere(this);">Sí</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-carta-req="NO"
+                        th:classappend="${val == 'NO'} ? 'activo' : ''" onclick="cartaRequiere(this);">No</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!--/* ===================== IMPRESO FT-SO-14 Cadena de custodia (27-nov-2026, Word SM «cambioserrores27112026»)
      Como el Excel de SM (FT-SO-14 rev. 05): datos de la persona, identificacion, prueba, tratamiento, «Autorización»
      con el texto «Certifico...» y la firma del trabajador o candidato (la misma del examen), y el bloque del

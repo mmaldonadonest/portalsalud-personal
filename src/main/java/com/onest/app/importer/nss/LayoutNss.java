@@ -27,6 +27,14 @@ public enum LayoutNss {
 
     ATENCIONES("ATENCIONES", "SERV_MED_XLS_ATENCION", true, List.of(
             nss(),
+            // 3-dic-2026: el nombre es obligatorio para una persona real (NSS en ceros = «sin persona» no lo trae;
+            // se maneja con opcionalSiSinPersona en ValidadorNss). Se acepta como las 3 columnas (NOMBRE (S) +
+            // apellidos) o como el nombre concatenado (columna NOMBRE, que es alias de NOMBRE (S)): el matching toma
+            // el primer encabezado que exista, asi NOMBRE (S) gana y, si solo viene el concatenado, cae en NOMBRE.
+            // Los apellidos pueden faltar (cuando solo llega el concatenado).
+            textoObligatorio("NOMBRE (S)", "NOMBRE(S)|NOMBRES|NOMBRE", "NOMBRE", 160),
+            CampoNss.textoQuePuedeFaltar("APELLIDO PATERNO", null, "APELLIDO_PATERNO", 160),
+            CampoNss.textoQuePuedeFaltar("APELLIDO MATERNO", null, "APELLIDO_MATERNO", 160),
             // «N°» y «MUSCULO ESQUELETICAS»: asi titula esas columnas el formato 2026 de SM
             // (ACUMULADO MODIFICAR 2026, 12-nov-2026); se aceptan las dos formas
             catalogo("PREDIO", "N°|Nº", "PREDIO", "PREDIO", true),
@@ -90,51 +98,83 @@ public enum LayoutNss {
             texto("RESULTADOS PENDIENTES", "RESULTADOS_PENDIENTES", 500),
             texto("OBSERVACIONES", "OBSERVACIONES", 1000))),   // 13-oct-2026, DDL excel-nss-12
 
+    // 30-nov-2026, formato de SM «5 INCAPACIDADES 2026»: IMSS e internas en la misma hoja con RUBRO; encabezados
+    // largos («RAMO RT1 - RT2 - EG - MAT»), COSTOS en dos filas («COSTOS» sobre «ENF GRAL»...) y una columna de costo
+    // INTERNA. No trae COSTO TOTAL (se suma, ValidadorNss), ALTA ni ST7: pueden faltar. Las columnas de dias por mes
+    // no se leen: el portal ubica la incapacidad por su fecha de inicio.
     INCAPACIDADES("INCAPACIDADES", "SERV_MED_XLS_INCAPACIDAD", true, List.of(
             nss(),
             catalogo("PREDIO", "PREDIO", "PREDIO", true),
             catalogo("AREA", "AREA", "AREA", true),
+            // Obligatorio en IMSS e internas (regla entre columnas en ValidadorNss: depende del RUBRO)
             texto("FOLIO", "FOLIO", 20),
             catalogo("RUBRO", "RUBRO", "RUBRO_INCAP", true),
-            catalogo("RAMO", "RAMO", "RAMO_INCAPACIDADES", true),
-            catalogo("TIPO", "TIPO", "TIPO_INCAP", false),
+            catalogo("RAMO", "RAMO RT1 - RT2 - EG - MAT", "RAMO", "RAMO_INCAPACIDADES", true),
+            catalogo("TIPO", "TIPO DE INCAP (I - S - MAT)", "TIPO", "TIPO_INCAP", false),
             fecha("INICIO DE INCAPACIDAD", "FECHA", true),
             fecha("TERMINO DE INCAPACIDAD", "FECHA_TERMINO", false),
-            entero("DIAS DE INCAPACIDAD", "DIAS"),
+            CampoNss.enteroObligatorio("DIAS DE INCAPACIDAD", "DIAS DE INCAPACIDAD (DIAS SUBSIDIADOS)", "DIAS"),
             fecha("FECHA DE PRIMERA INCAPACIDAD", "FECHA_PRIMERA", false),
             decimal("SDI", "SDI"),
             decimal("PAGO (60%)", "PAGO_60"),
-            decimal("COSTO ENF GRAL", "COSTO_ENF_GRAL"),
-            decimal("COSTO MATERNIDAD", "COSTO_MATERNIDAD"),
-            decimal("COSTO LABORAL", "COSTO_LABORAL"),
-            decimal("COSTO TRAYECTO", "COSTO_TRAYECTO"),
-            decimal("COSTO TOTAL", "COSTO_TOTAL"),
+            CampoNss.decimal("COSTO ENF GRAL", "COSTOS ENF GRAL", "COSTO_ENF_GRAL"),
+            CampoNss.decimal("COSTO MATERNIDAD", "COSTOS MATERNIDAD", "COSTO_MATERNIDAD"),
+            CampoNss.decimal("COSTO LABORAL", "COSTOS LABORAL", "COSTO_LABORAL"),
+            CampoNss.decimal("COSTO TRAYECTO", "COSTOS TRAYECTO", "COSTO_TRAYECTO"),
+            // No tiene columna en la tabla (columnasNoGuardadas): solo entra a la suma del COSTO TOTAL
+            CampoNss.decimalQuePuedeFaltar("COSTO INTERNA", "COSTOS INTERNA", "COSTO_INTERNA"),
+            CampoNss.decimalQuePuedeFaltar("COSTO TOTAL", "COSTOS TOTAL", "COSTO_TOTAL"),
             texto("DIAGNOSTICO", "DIAGNOSTICO", 1000),
             texto("CAUSA", "CAUSA", 200),
-            catalogo("ALTA INGRESO A LA OPERACION", "ALTA_OPERACION", "SI_NO", false),
-            catalogo("ST7", "ST7", "SI_NO", false))),
+            CampoNss.catalogoQuePuedeFaltar("ALTA INGRESO A LA OPERACION", "ALTA_OPERACION", "SI_NO"),
+            CampoNss.catalogoQuePuedeFaltar("ST7", "ST7", "SI_NO"))),
 
+    // 2-dic-2026: alias del formato de SM «6 ACCIDENTABILIDAD 2026» (hoja RIESGOS, encabezado en la fila 3).
+    // Mismas columnas, otros nombres: INICIA = la FECHA del accidente, CONCLUYE = la fecha de alta (ST2),
+    // PAGO (60%) = PAGO 60%, CAUSA DEL RIESGO = CAUSA DE RT, DIAGNOSTICO IMSS = DX IMSS.
+    // 4-dic-2026 (usuario): se GUARDAN los datos de la persona (NOMBRE, CUENTA, PUESTO, EMPRESA, EDAD por rango)
+    // para auditoria: un NSS en ceros SIN nombre se ve ficticio. Antes se ignoraban. APELLIDO PATERNO/MATERNO,
+    // NOMBRE (S) y MES REPORTADO se siguen ignorando (el nombre completo ya viene en la columna NOMBRE).
     ACCIDENTES("ACCIDENTES", "SERV_MED_XLS_ACCIDENTE", true, List.of(
             nss(),
             catalogo("PREDIO", "PREDIO", "PREDIO", true),
             catalogo("AREA", "AREA", "AREA", true),
-            fecha("FECHA", "FECHA", true),
+            // 4-dic-2026 (decision del usuario): INICIA (la FECHA del accidente) es OPCIONAL. El formato de SM trae
+            // ~30 casos PENDIENTE / JURIDICO (BAJA INCONCLUSO) / IMPROCEDENTE que aun no tienen fecha de accidente;
+            // antes tronaban el archivo completo (todo-o-nada). Ahora entran y quedan guardados para auditoria, pero
+            // SIN fecha NO aparecen en el tablero de Accidentabilidad ni en el reporte anual (todo filtra por rango de
+            // fechas); se ven solo en el expediente por NSS y en la exportacion hasta que tengan fecha. Requiere quitar
+            // el NOT NULL de SERV_MED_XLS_ACCIDENTE.FECHA: docs/script-prod/excel-nss-24-accidente-fecha-opcional.sql
+            // (CORRER ANTES del WAR, o el INSERT con fecha nula truena ORA-01400).
+            fecha("FECHA", "INICIA", "FECHA", false),
             catalogo("TIPO DE RIESGO", "TIPO_RIESGO", "TIPO_RIESGO", true),
-            texto("DX IMSS", "DX_IMSS", 1000),
+            texto("DX IMSS", "DIAGNOSTICO IMSS", "DX_IMSS", 1000),
             decimal("SDI", "SDI"),
-            decimal("PAGO 60%", "PAGO_60"),
-            fecha("ST7 FECHA AVISO ACCIDENTE", "FECHA_AVISO_ST7", false),
-            fecha("ST2 FECHA ALTA ACCIDENTE", "FECHA_ALTA_ST2", false),
+            decimal("PAGO 60%", "PAGO (60%)", "PAGO_60"),
+            // 2-dic-2026: el formato de SM no trae estas columnas; se marcan «puede faltar» para que el archivo
+            // se reconozca igual (los Excel viejos que si las traian siguen funcionando) y quedan vacias.
+            CampoNss.fechaQuePuedeFaltar("ST7 FECHA AVISO ACCIDENTE", "FECHA_AVISO_ST7"),
+            fecha("ST2 FECHA ALTA ACCIDENTE", "CONCLUYE", "FECHA_ALTA_ST2", false),
             entero("DIAS", "DIAS"),
             // Puede venir negativo: el bloque IMPROCEDENTE de los Excel del servicio medico da
             // -3 dias x pago 60% cuando faltan las fechas. Decision 12-oct-2026: entra y se avisa.
             decimalConSigno("COSTO", "COSTO"),
             catalogo("STATUS DE CALIFICACION", "STATUS_CALIFICACION", "ESTATUS_ACCIDENTE", false),
-            texto("DESCRIPCION BREVE DEL ACCIDENTE", "DESCRIPCION", 1000),
-            catalogo("CAUSA DE RT", "CAUSA_RT", "CAUSA_RT", false),
-            catalogo("STATUS", "STATUS", "STATUS_CASO", false),
-            fecha("FECHA PARA CALIFICACION", "FECHA_CALIFICACION", false),
-            texto("OBSERVACIONES", "OBSERVACIONES", 1000))),
+            CampoNss.textoQuePuedeFaltar("DESCRIPCION BREVE DEL ACCIDENTE", null, "DESCRIPCION", 1000),
+            catalogo("CAUSA DE RT", "CAUSA DEL RIESGO", "CAUSA_RT", "CAUSA_RT", false),
+            // La columna en la tabla es STATUS (excel-nss-01: «STATUS DEL CASO»), no STATUS_CASO; el catalogo interno
+            // si se llama STATUS_CASO. Mapear a STATUS_CASO tronaba el INSERT con ORA-00904 (bad SQL grammar).
+            CampoNss.catalogoQuePuedeFaltar("STATUS", "STATUS", "STATUS_CASO"),
+            CampoNss.fechaQuePuedeFaltar("FECHA PARA CALIFICACION", "FECHA_CALIFICACION"),
+            CampoNss.textoQuePuedeFaltar("OBSERVACIONES", null, "OBSERVACIONES", 1000),
+            // 4-dic-2026: datos de la persona para auditoria. NOMBRE/CUENTA/PUESTO ya tenian columna; RANGO_EDAD y
+            // EMPRESA se agregan con docs/script-prod/excel-nss-23-accidente-persona.sql. «QuePuedeFaltar» para no
+            // romper archivos de accidentes viejos que no traian estas columnas.
+            CampoNss.textoQuePuedeFaltar("NOMBRE", null, "NOMBRE", 300),
+            CampoNss.textoQuePuedeFaltar("CUENTA", null, "CUENTA", 160),
+            CampoNss.textoQuePuedeFaltar("PUESTO", null, "PUESTO", 160),
+            CampoNss.textoQuePuedeFaltar("EMPRESA", null, "EMPRESA", 160),
+            CampoNss.catalogoQuePuedeFaltar("EDAD", "RANGO DE EDAD", "RANGO_EDAD", "RANGO_EDAD"))),
 
     // --- 12-oct-2026: layouts de docs/09102026/corregidos/ (DDL en excel-nss-06-ddl-pos-antidoping.sql)
 
@@ -300,7 +340,33 @@ public enum LayoutNss {
      * (regla del 3-nov-2026, CargaNssService.completarDelBiometrico). Consumibles no llevan NSS.
      */
     public boolean aceptaNssCeros() {
-        return campos.stream().anyMatch(c -> c.tipo() == CampoNss.Tipo.NSS);
+        return campos.stream().anyMatch(c -> c.tipo() == CampoNss.Tipo.NSS) && !exigeBiometrico();
+    }
+
+    /**
+     * 30-nov-2026 (decision del usuario): una incapacidad es de un empleado dado de alta en el IMSS por Onest, asi
+     * que su NSS TIENE que existir en el biometrico (activo o ya dado de baja: una baja posterior no borra la
+     * incapacidad). Si no existe, o viene en ceros, el renglon se rechaza en vez de entrar marcado.
+     * 2-dic-2026: lo mismo para ACCIDENTES (decision del usuario): un accidente de trabajo es de un empleado valido.
+     */
+    public boolean exigeBiometrico() {
+        return this == INCAPACIDADES || this == ACCIDENTES;
+    }
+
+    /**
+     * 4-dic-2026 (decision del usuario): layouts que se cargan completos o no se cargan. Si el archivo trae algun
+     * renglon con error, no entra nada (para no tener que limpiar cargas parciales). Incapacidades, accidentes y
+     * maternidad (esta ultima se sumo el 4-dic: cualquier fecha invalida, como el 1900 de una formula vacia, es error
+     * y bloquea el archivo en vez de entrar «con ajuste»). Los demas siguen cargando los validos y dejando fuera los
+     * que tienen error.
+     */
+    public boolean todoONada() {
+        return this == INCAPACIDADES || this == ACCIDENTES || this == MATERNIDAD;
+    }
+
+    /** Columnas que se leen del Excel pero no existen en la tabla: solo sirven para calcular otra (ValidadorNss). */
+    public List<String> columnasNoGuardadas() {
+        return this == INCAPACIDADES ? List.of("COSTO_INTERNA") : List.of();
     }
 
     /**

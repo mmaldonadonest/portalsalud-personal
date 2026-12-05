@@ -179,6 +179,13 @@ public class ExamenService {
     /** Frecuencia en texto del aseo bucal (25-nov-2026, SM): «DIARIO», «CADA TERCER DIA». */
     public static final String TAG_ASEO_BUCAL_FREC = "EXM_ASEO_BUCAL_FREC";
     public static final int MAX_ESPECIFICACION_DX = 250;
+    /**
+     * 5-dic-2026 (usuario): «Carta compromiso» (FT-SO-25) como marca compartida Si/No, un solo dato por NSS. Se ve en
+     * «Pruebas adicionales» (chips, como Ishihara) y junto al dictamen (casilla). Con Si se puede imprimir la carta con
+     * CUALQUIER dictamen (antes solo Apto condicionado o restringido): a veces es apto y aun asi se ocupa. El tag se da
+     * de alta en el catalogo (abajo), asi tiposTag() lo guarda y leerTags lo lee solos.
+     */
+    public static final String TAG_CARTA_COMPROMISO = "EXM_CARTA_COMPROMISO";
 
     /** Prefijo de las claves de formulario que van a SERV_MED_TAG y no al WS. */
     private static final String PREFIJO_TAG = "TAG.";
@@ -633,12 +640,16 @@ public class ExamenService {
         adicionales.add(tagCampo("ISHIHARA", Ishihara.TAG, "Prueba de Ishihara"));
         PruebasAdicionales.PRUEBAS.forEach(p -> adicionales.add(
                 tagCampo(PruebasAdicionales.TIPO_ITEM, p.tag(), p.codigo() + " " + p.titulo())));
+        // 5-dic-2026 (usuario): «Carta compromiso» entre las pruebas adicionales (chips Si/No), como Ishihara
+        adicionales.add(tagCampo("CARTA", TAG_CARTA_COMPROMISO, "Carta compromiso (FT-SO-25)"));
         CATALOGO.put(Ishihara.SECCION, new Seccion("SERV_MED_ISHIHARA", List.copyOf(adicionales)));
         // 27-nov-2026 (usuario): las 4 pruebas FT-SO (sin Ishihara) tambien en el examen periodico del modulo Examen
         // medico. Mismos tags que en el examen inicial (el tag es por NSS, como todos los del modulo); que tipos la
-        // ven lo dice VisibilidadTipo
-        CATALOGO.put(PruebasAdicionales.SECCION, new Seccion("SERV_MED_PRUEBAS_ADIC", PruebasAdicionales.PRUEBAS.stream()
-                .map(p -> tagCampo(PruebasAdicionales.TIPO_ITEM, p.tag(), p.codigo() + " " + p.titulo())).toList()));
+        // ven lo dice VisibilidadTipo. 5-dic-2026: tambien «Carta compromiso»
+        List<Campo> adicionalesPeriodico = new java.util.ArrayList<>(PruebasAdicionales.PRUEBAS.stream()
+                .map(p -> tagCampo(PruebasAdicionales.TIPO_ITEM, p.tag(), p.codigo() + " " + p.titulo())).toList());
+        adicionalesPeriodico.add(tagCampo("CARTA", TAG_CARTA_COMPROMISO, "Carta compromiso (FT-SO-25)"));
+        CATALOGO.put(PruebasAdicionales.SECCION, new Seccion("SERV_MED_PRUEBAS_ADIC", List.copyOf(adicionalesPeriodico)));
 
         // ---- Estudios / Diagnostico / Plan / Resultado ----
         CATALOGO.put("Estudios realizados", new Seccion("SERV_MED_ESTUDIOS_REALIZADOS", List.of(
@@ -651,8 +662,11 @@ public class ExamenService {
                 tagCampo("AREA", TAG_ESPECIFICACION_DX, "Especificación (opcional)"))));
         CATALOGO.put("Plan terapéutico", new Seccion("SERV_MED_PLAN_TERAPIA", List.of(
                 area("OBSERVACIONES", "Plan terapéutico"))));
+        // 5-dic-2026 (usuario): la casilla «Requiere carta compromiso» junto al dictamen. Mismo tag que los chips de
+        // Pruebas adicionales (un solo dato); con Si se habilita imprimir la FT-SO-25 aunque sea apto.
         CATALOGO.put("Resultado del examen", new Seccion("SERV_MED_RESULTADO_EXAMEN", List.of(
                 new Campo("DICTAMEN", "Dictamen", "RESULTADO", false),
+                tagCampo("CARTA", TAG_CARTA_COMPROMISO, "Carta compromiso (FT-SO-25)"),
                 area("OBSERVACIONES", "Observaciones"))));
     }
 

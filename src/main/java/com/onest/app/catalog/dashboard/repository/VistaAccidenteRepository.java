@@ -58,6 +58,11 @@ public class VistaAccidenteRepository {
             case "CAUSA_RT" -> { expr = "e.CAUSA_RT"; condicion = "e.CAUSA_RT IS NOT NULL"; }
             case "STATUS" -> expr = "NVL(e.STATUS_CALIFICACION, '" + SIN_DATO + "')";
             case "PREDIO" -> expr = PREDIO;
+            // 2-dic-2026: genero y cuenta para las graficas de SM (personas con ST7 por genero, riesgos por cuenta).
+            // La cuenta solo cuenta los que la traen, como la causa (una barra «Sin dato» del tamaño del Excel taparia
+            // las cuentas reales).
+            case "GENERO" -> expr = "NVL(e.GENERO, '" + SIN_DATO + "')";
+            case "CUENTA" -> { expr = "e.CUENTA"; condicion = "e.CUENTA IS NOT NULL"; }
             default -> throw new IllegalArgumentException("Dimension no permitida en accidentes: " + dimension);
         }
         VistaFiltro f = new VistaFiltro("SELECT " + expr + " clave, COUNT(*) cantidad, NVL(SUM(e.COSTO), 0) costo"
@@ -69,6 +74,23 @@ public class VistaAccidenteRepository {
         return jdbc.query(f.sql() + " GROUP BY " + expr + " ORDER BY COUNT(*) DESC",
                 (rs, i) -> new ConteoCostoDto(rs.getString("clave"), rs.getLong("cantidad"), rs.getDouble("costo")),
                 f.params());
+    }
+
+    /**
+     * 2-dic-2026: accidentes del año anterior al rango, para la barra «Año anterior» de la grafica mensual
+     * (decision del usuario: derivada de la fecha del accidente, no de MES REPORTADO). Cuenta el año calendario
+     * previo al inicio del rango; 0 si no hay inicio.
+     */
+    public long conteoAnioAnterior(LocalDate desde, String predio, String cuenta) {
+        if (desde == null) {
+            return 0;
+        }
+        int anioAnterior = desde.getYear() - 1;
+        LocalDate iniAnterior = LocalDate.of(anioAnterior, 1, 1);
+        LocalDate finAnterior = LocalDate.of(anioAnterior, 12, 31);
+        VistaFiltro f = new VistaFiltro("SELECT COUNT(*)" + VISTA).filtros(iniAnterior, finAnterior, predio, cuenta);
+        Long n = jdbc.queryForObject(f.sql(), Long.class, f.params());
+        return n == null ? 0 : n;
     }
 
     public List<PuntoMensualDto> tendenciaMensual(LocalDate desde, LocalDate hasta, String predio, String cuenta) {

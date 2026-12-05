@@ -154,17 +154,72 @@
         </div>
     </div>
 
+    <!-- 2-dic-2026: las 8 graficas del PPT «MORBILIDAD GCIA OCT 2026» de Servicio Medico. -->
+    <div class="card card-one chart-card mb-3">
+        <div class="card-header">
+            <span class="chart-eyebrow chart-eyebrow--mes">Acumulado</span>
+            <div class="card-title-lg">Personas con ST7 acumulado mensual</div>
+            <p class="fs-11 text-muted mb-0" id="subMes"></p>
+        </div>
+        <div class="card-body"><div id="chartMes"></div></div>
+    </div>
+
     <div class="row g-3 mb-3">
         <div class="col-lg-6">
             <div class="card card-one chart-card h-100">
                 <div class="card-header">
-                    <span class="chart-eyebrow chart-eyebrow--predio">Predios</span>
-                    <div class="card-title-lg">Por predio y tipo</div>
-                    <p class="fs-11 text-muted mb-0">Laboral frente a trayecto</p>
+                    <span class="chart-eyebrow chart-eyebrow--predio">Género</span>
+                    <div class="card-title-lg">Personas con ST7 por género</div>
+                    <p class="fs-11 text-muted mb-0">Sexo del empleado accidentado</p>
                 </div>
-                <div class="card-body"><div id="chartPredioTipo"></div></div>
+                <div class="card-body"><div id="chartGenero"></div></div>
             </div>
         </div>
+        <div class="col-lg-6">
+            <div class="card card-one chart-card h-100">
+                <div class="card-header">
+                    <span class="chart-eyebrow chart-eyebrow--mes">Tipo</span>
+                    <div class="card-title-lg">Tipo de riesgo</div>
+                    <p class="fs-11 text-muted mb-0">Laboral frente a trayecto</p>
+                </div>
+                <div class="card-body"><div id="chartTipo"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="card card-one chart-card h-100">
+                <div class="card-header">
+                    <span class="chart-eyebrow chart-eyebrow--causa">Status</span>
+                    <div class="card-title-lg">Status de ST7</div>
+                    <p class="fs-11 text-muted mb-0">Estado de calificación ante el IMSS</p>
+                </div>
+                <div class="card-body"><div id="chartStatus"></div></div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card card-one chart-card h-100">
+                <div class="card-header">
+                    <span class="chart-eyebrow chart-eyebrow--predio">Costo</span>
+                    <div class="card-title-lg">Costo de RT</div>
+                    <p class="fs-11 text-muted mb-0">Calificado (costo) frente a improcedente (recuperado)</p>
+                </div>
+                <div class="card-body"><div id="chartCosto"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card card-one chart-card mb-3">
+        <div class="card-header">
+            <span class="chart-eyebrow chart-eyebrow--predio">Predios</span>
+            <div class="card-title-lg">Personas accidentadas · atención IMSS</div>
+            <p class="fs-11 text-muted mb-0">Por predio</p>
+        </div>
+        <div class="card-body"><div id="chartPredio"></div></div>
+    </div>
+
+    <div class="row g-3 mb-3">
         <div class="col-lg-6">
             <div class="card card-one chart-card h-100">
                 <div class="card-header">
@@ -175,22 +230,24 @@
                 <div class="card-body"><div id="chartCausa"></div></div>
             </div>
         </div>
-    </div>
-
-    <div class="card card-one chart-card">
-        <div class="card-header">
-            <span class="chart-eyebrow chart-eyebrow--mes">Tendencia</span>
-            <div class="card-title-lg">Accidentes por mes y tipo</div>
-            <p class="fs-11 text-muted mb-0" id="subMes"></p>
+        <div class="col-lg-6">
+            <div class="card card-one chart-card h-100">
+                <div class="card-header">
+                    <span class="chart-eyebrow chart-eyebrow--mes">Cuentas</span>
+                    <div class="card-title-lg">Riesgos por cuenta</div>
+                    <p class="fs-11 text-muted mb-0">Cuenta donde ocurrió el accidente</p>
+                </div>
+                <div class="card-body"><div id="chartCuenta"></div></div>
+            </div>
         </div>
-        <div class="card-body"><div id="chartMes"></div></div>
     </div>
 
     <p class="fs-11 text-muted mt-3 mb-0">
         <i class="ri-information-line"></i>
-        El registro de accidentes no lleva días perdidos ni sexo del empleado, por eso esta
-        pantalla trabaja con costo y con el estado de calificación. Los días de incapacidad
-        derivados de un accidente están en el módulo de Incapacidades, ramo RT1/RT2.
+        El portal cuenta solo los accidentes cargados: deja fuera los renglones incompletos y los de
+        NSS que no es un empleado del biométrico, así que las cifras pueden ser menores a las del
+        reporte de Servicio Médico. La barra «Año anterior» de la gráfica mensual son los accidentes
+        con fecha del año previo al elegido.
     </p>
 </th:block>
 
@@ -199,7 +256,11 @@
     <script th:inline="javascript">
         (function () {
             var contextPath = /*[[@{/}]]*/ '/';
-            var chartPredioTipo = null, chartCausa = null, chartMes = null, ultimoExport = null;
+            var chartMes = null, chartGenero = null, chartTipo = null, chartStatus = null,
+                chartCosto = null, chartPredio = null, chartCausa = null, chartCuenta = null,
+                ultimoExport = null, prediosCatalogo = [];
+            // Rubros de status en el orden del PPT de SM; el 4to es el nombre oficial del catalogo (2-dic-2026)
+            var STATUS_ORDEN = ['PENDIENTE', 'CALIFICADO', 'IMPROCEDENTE', 'JURIDICO (BAJA INCONCLUSO)'];
 
             var NOMBRES_MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
                 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -252,8 +313,9 @@
                     var res = await fetch(contextPath + 'api/analisis/filtros');
                     if (!res.ok) { return; }
                     var data = await res.json();
+                    prediosCatalogo = (data.predios || []).slice();
                     var select = document.getElementById('fPredio');
-                    (data.predios || []).forEach(function (nombre) {
+                    prediosCatalogo.forEach(function (nombre) {
                         var opt = document.createElement('option');
                         opt.value = nombre;
                         opt.textContent = nombre;
@@ -310,9 +372,14 @@
                         numero(d.totalAccidentes) + ' accidentes · ' + moneda(d.totalCosto) + ' MXN · '
                         + rango.texto + (predio ? ' · ' + predio : '');
                     pintarKpis(d);
-                    pintarPredioTipo(d);
-                    pintarCausa(d);
                     pintarMes(d);
+                    pintarGenero(d);
+                    pintarTipo(d);
+                    pintarStatus(d);
+                    pintarCosto(d);
+                    pintarPredio(d);
+                    pintarCausa(d);
+                    pintarCuenta(d);
                     ultimoExport = d;
                     estado.textContent = 'Actualizado.';
                 } catch (e) {
@@ -343,38 +410,139 @@
                 document.getElementById('kpiCostoSub').textContent = t ? moneda(d.totalCosto / t) + ' por accidente' : '';
             }
 
-            function pintarPredioTipo(d) {
-                var celdas = d.porPredioTipo || [];
-                if (!celdas.length) { vaciar('chartPredioTipo', 'Sin accidentes en el periodo.'); return; }
-                // Pivote: filas = predios (ordenados por total), columnas = tipos.
-                var totales = {}, tipos = {};
-                celdas.forEach(function (c) {
-                    totales[c.fila] = (totales[c.fila] || 0) + c.cantidad;
-                    tipos[c.columna] = true;
-                });
-                var predios = Object.keys(totales).sort(function (a, b) { return totales[b] - totales[a]; });
-                var listaTipos = Object.keys(tipos);
-                var series = listaTipos.map(function (tipo) {
-                    return { name: tipo, data: predios.map(function (p) {
-                        var c = celdas.find(function (x) { return x.fila === p && x.columna === tipo; });
-                        return c ? c.cantidad : 0;
-                    }) };
-                });
+            // Pastel comun (genero y tipo de riesgo).
+            function pastel(id, lista, etiquetas, colores) {
+                var total = lista.reduce(function (s, r) { return s + r.cantidad; }, 0);
+                if (!total) { vaciar(id, 'Sin accidentes en el periodo.'); return null; }
                 var options = {
-                    chart: { type: 'bar', height: 320, stacked: true, toolbar: { show: false } },
-                    series: series,
-                    colors: listaTipos.map(colorTipo),
-                    xaxis: { categories: predios, labels: { style: { colors: '#94a3b8', fontSize: '11px' } } },
+                    chart: { type: 'pie', height: 320 },
+                    series: lista.map(function (r) { return r.cantidad; }),
+                    labels: lista.map(function (r) { return etiquetas(r.clave); }),
+                    colors: colores,
+                    legend: { position: 'bottom', fontSize: '12px' },
+                    dataLabels: { enabled: true, formatter: function (v, o) { return numero(o.w.globals.series[o.seriesIndex]) + ' · ' + Math.round(v) + '%'; },
+                        style: { fontSize: '11px', fontWeight: 700 } },
+                    stroke: { width: 2, colors: ['#fff'] }
+                };
+                return options;
+            }
+
+            function pintarGenero(d) {
+                var lista = (d.porGenero || []).filter(function (r) { return /^(fem|masc)$/i.test(r.clave); });
+                var options = pastel('chartGenero', lista,
+                    function (c) { return /fem/i.test(c) ? 'Femenino' : 'Masculino'; },
+                    lista.map(function (r) { return /fem/i.test(r.clave) ? '#DB2777' : '#2563EB'; }));
+                if (!options) { return; }
+                document.getElementById('chartGenero').innerHTML = '';
+                if (chartGenero) { chartGenero.destroy(); }
+                chartGenero = new ApexCharts(document.querySelector('#chartGenero'), options);
+                chartGenero.render();
+            }
+
+            function pintarTipo(d) {
+                var lista = (d.porTipoRiesgo || []).filter(function (r) { return r.clave && r.clave !== 'Sin dato'; });
+                var options = pastel('chartTipo', lista, function (c) { return c; },
+                    lista.map(function (r, i) { return colorTipo(r.clave, i); }));
+                if (!options) { return; }
+                document.getElementById('chartTipo').innerHTML = '';
+                if (chartTipo) { chartTipo.destroy(); }
+                chartTipo = new ApexCharts(document.querySelector('#chartTipo'), options);
+                chartTipo.render();
+            }
+
+            function pintarStatus(d) {
+                // Los 4 rubros en el orden del PPT; se agregan al final otros status no previstos (p. ej. «Sin dato»)
+                var mapa = {};
+                (d.porStatusCalificacion || []).forEach(function (r) { mapa[String(r.clave).toUpperCase()] = r.cantidad; });
+                var cats = STATUS_ORDEN.slice();
+                Object.keys(mapa).forEach(function (k) { if (cats.indexOf(k) < 0) { cats.push(k); } });
+                var datos = cats.map(function (k) { return mapa[k] || 0; });
+                if (!datos.some(function (n) { return n > 0; })) { vaciar('chartStatus', 'Sin accidentes en el periodo.'); return; }
+                var etiquetas = cats.map(function (k) { return k === 'JURIDICO (BAJA INCONCLUSO)' ? ['JURÍDICO', '(BAJA INCONCLUSO)'] : k; });
+                var options = {
+                    chart: { type: 'bar', height: 320, toolbar: { show: false } },
+                    series: [{ name: 'Personas con ST7', data: datos }],
+                    xaxis: { categories: etiquetas, labels: { style: { colors: '#94a3b8', fontSize: '11px' } } },
                     yaxis: { labels: { style: { colors: '#94a3b8', fontSize: '11px' }, formatter: function (v) { return numero(Math.round(v)); } } },
-                    plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
-                    legend: { position: 'top', horizontalAlign: 'right', fontSize: '11px', markers: { radius: 12 }, showForSingleSeries: true },
-                    dataLabels: { enabled: false },
+                    colors: ['#D97706', '#2563EB', '#DC2626', '#DB2777'],
+                    plotOptions: { bar: { distributed: true, borderRadius: 4, columnWidth: '55%' } },
+                    legend: { show: false },
+                    dataLabels: { enabled: true, style: { fontSize: '11px', fontWeight: 700, colors: ['#1e293b'] } },
                     grid: { borderColor: '#e5e9f2', strokeDashArray: 3 }
                 };
-                document.getElementById('chartPredioTipo').innerHTML = '';
-                if (chartPredioTipo) { chartPredioTipo.destroy(); }
-                chartPredioTipo = new ApexCharts(document.querySelector('#chartPredioTipo'), options);
-                chartPredioTipo.render();
+                document.getElementById('chartStatus').innerHTML = '';
+                if (chartStatus) { chartStatus.destroy(); }
+                chartStatus = new ApexCharts(document.querySelector('#chartStatus'), options);
+                chartStatus.render();
+            }
+
+            function pintarCosto(d) {
+                // Costo por los dos status que lo mueven: calificado (lo que cuesta) e improcedente (suele ser negativo)
+                var cal = buscar(d.porStatusCalificacion, /^calificado$/i);
+                var imp = buscar(d.porStatusCalificacion, /^improcedente$/i);
+                if (!cal.costo && !imp.costo) { vaciar('chartCosto', 'Sin costo en el periodo.'); return; }
+                var options = {
+                    chart: { type: 'bar', height: 320, toolbar: { show: false } },
+                    series: [{ name: 'Costo', data: [Math.round(cal.costo || 0), Math.round(imp.costo || 0)] }],
+                    xaxis: { categories: ['Calificado', 'Improcedente'], labels: { style: { colors: '#94a3b8', fontSize: '11px' } } },
+                    yaxis: { labels: { style: { colors: '#94a3b8', fontSize: '11px' }, formatter: function (v) { return moneda(v); } } },
+                    colors: ['#0F766E', '#DB2777'],
+                    plotOptions: { bar: { distributed: true, borderRadius: 4, columnWidth: '45%' } },
+                    legend: { show: false },
+                    dataLabels: { enabled: true, formatter: function (v) { return moneda(v); }, style: { fontSize: '11px', fontWeight: 700, colors: ['#1e293b'] } },
+                    grid: { borderColor: '#e5e9f2', strokeDashArray: 3 }
+                };
+                document.getElementById('chartCosto').innerHTML = '';
+                if (chartCosto) { chartCosto.destroy(); }
+                chartCosto = new ApexCharts(document.querySelector('#chartCosto'), options);
+                chartCosto.render();
+            }
+
+            function pintarPredio(d) {
+                var mapa = {};
+                (d.porPredio || []).forEach(function (r) { mapa[r.clave] = r.cantidad; });
+                // Todos los predios del catalogo (aunque sean 0, como FLORA o SMO en el PPT); al final los que
+                // aparezcan en los datos pero no esten en el catalogo (p. ej. «Sin asignar»).
+                var cats = prediosCatalogo.slice();
+                Object.keys(mapa).forEach(function (k) { if (cats.indexOf(k) < 0) { cats.push(k); } });
+                if (!cats.length) { vaciar('chartPredio', 'Sin accidentes en el periodo.'); return; }
+                var options = {
+                    chart: { type: 'bar', height: 340, toolbar: { show: false } },
+                    series: [{ name: 'Personas con ST7', data: cats.map(function (k) { return mapa[k] || 0; }) }],
+                    xaxis: { categories: cats, labels: { rotate: -45, style: { colors: '#94a3b8', fontSize: '10px' } } },
+                    yaxis: { labels: { style: { colors: '#94a3b8', fontSize: '11px' }, formatter: function (v) { return numero(Math.round(v)); } } },
+                    colors: ['#0EA5E9'],
+                    plotOptions: { bar: { borderRadius: 3, columnWidth: '60%' } },
+                    legend: { show: false },
+                    dataLabels: { enabled: true, style: { fontSize: '10px', fontWeight: 700, colors: ['#1e293b'] } },
+                    grid: { borderColor: '#e5e9f2', strokeDashArray: 3 }
+                };
+                document.getElementById('chartPredio').innerHTML = '';
+                if (chartPredio) { chartPredio.destroy(); }
+                chartPredio = new ApexCharts(document.querySelector('#chartPredio'), options);
+                chartPredio.render();
+            }
+
+            function pintarCuenta(d) {
+                var lista = (d.porCuenta || []).slice()
+                    .filter(function (r) { return r.clave && r.clave !== 'Sin dato'; })
+                    .sort(function (a, b) { return b.cantidad - a.cantidad; });
+                if (!lista.length) { vaciar('chartCuenta', 'Sin accidentes con cuenta en el periodo.'); return; }
+                var options = {
+                    chart: { type: 'bar', height: Math.max(320, lista.length * 22), toolbar: { show: false } },
+                    series: [{ name: 'Riesgos', data: lista.map(function (r) { return r.cantidad; }) }],
+                    xaxis: { categories: lista.map(function (r) { return r.clave; }), labels: { style: { colors: '#94a3b8', fontSize: '10px' } } },
+                    yaxis: { labels: { style: { colors: '#94a3b8', fontSize: '10px' } } },
+                    colors: ['#DB2777'],
+                    plotOptions: { bar: { borderRadius: 3, horizontal: true, barHeight: '62%' } },
+                    legend: { show: false },
+                    dataLabels: { enabled: true, style: { fontSize: '10px', fontWeight: 700, colors: ['#1e293b'] } },
+                    grid: { borderColor: '#e5e9f2', strokeDashArray: 3 }
+                };
+                document.getElementById('chartCuenta').innerHTML = '';
+                if (chartCuenta) { chartCuenta.destroy(); }
+                chartCuenta = new ApexCharts(document.querySelector('#chartCuenta'), options);
+                chartCuenta.render();
             }
 
             function pintarCausa(d) {
@@ -398,28 +566,27 @@
             }
 
             function pintarMes(d) {
-                var series = d.tipoMensual || [];
-                var meses = {};
-                series.forEach(function (s) { (s.puntos || []).forEach(function (p) { if (p.mes !== 'Sin fecha') { meses[p.mes] = true; } }); });
-                var claves = Object.keys(meses).sort();
-                document.getElementById('subMes').textContent = claves.length
-                    ? claves.length + (claves.length === 1 ? ' mes' : ' meses') + ' con registro' : '';
-                if (!claves.length) { vaciar('chartMes', 'Sin accidentes en el periodo.'); return; }
+                // Barras de una sola serie («personas con ST7» por mes), con la barra «Año anterior» al inicio
+                // (arrastre derivado de la fecha, decision del usuario 2-dic-2026).
+                var puntos = (d.tendenciaMensual || []).filter(function (p) { return p.mes !== 'Sin fecha'; })
+                    .slice().sort(function (a, b) { return String(a.mes).localeCompare(String(b.mes)); });
+                var arrastre = d.arrastreAnioAnterior || 0;
+                var cats = [], datos = [];
+                if (arrastre > 0) { cats.push('Año anterior'); datos.push(arrastre); }
+                puntos.forEach(function (p) { cats.push(etiquetaMes(p.mes)); datos.push(p.cantidad); });
+                document.getElementById('subMes').textContent = puntos.length
+                    ? puntos.length + (puntos.length === 1 ? ' mes' : ' meses') + ' con registro'
+                        + (arrastre > 0 ? ' · ' + numero(arrastre) + ' del año anterior' : '') : '';
+                if (!cats.length) { vaciar('chartMes', 'Sin accidentes en el periodo.'); return; }
                 var options = {
-                    chart: { type: 'line', height: 320, toolbar: { show: false } },
-                    series: series.map(function (s) {
-                        var m = {};
-                        (s.puntos || []).forEach(function (p) { m[p.mes] = p.cantidad; });
-                        return { name: s.clave, data: claves.map(function (k) { return m[k] || 0; }) };
-                    }),
-                    colors: series.map(function (s, i) { return colorTipo(s.clave, i); }),
-                    stroke: { curve: 'smooth', width: 2.5 },
-                    fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.25, opacityTo: 0.02, stops: [0, 100] } },
-                    markers: { size: 4, strokeWidth: 2, strokeColors: '#fff' },
-                    xaxis: { categories: claves.map(etiquetaMes), labels: { style: { colors: '#94a3b8', fontSize: '11px' } } },
+                    chart: { type: 'bar', height: 320, toolbar: { show: false } },
+                    series: [{ name: 'Personas con ST7', data: datos }],
+                    xaxis: { categories: cats, labels: { style: { colors: '#94a3b8', fontSize: '11px' } } },
                     yaxis: { labels: { style: { colors: '#94a3b8', fontSize: '11px' }, formatter: function (v) { return numero(Math.round(v)); } } },
-                    legend: { position: 'top', horizontalAlign: 'right', fontSize: '11px', markers: { radius: 12 }, showForSingleSeries: true },
-                    dataLabels: { enabled: false },
+                    colors: ['#B45309'],
+                    plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+                    legend: { show: false },
+                    dataLabels: { enabled: true, style: { fontSize: '11px', fontWeight: 700, colors: ['#1e293b'] } },
                     grid: { borderColor: '#e5e9f2', strokeDashArray: 3 }
                 };
                 document.getElementById('chartMes').innerHTML = '';
@@ -446,8 +613,17 @@
                 filas.push(['Causa', 'Accidentes', 'Costo']);
                 (d.porCausaRt || []).forEach(function (r) { filas.push([r.clave, r.cantidad, r.costo]); });
                 filas.push([]);
-                filas.push(['Predio', 'Tipo', 'Accidentes', 'Costo']);
-                (d.porPredioTipo || []).forEach(function (c) { filas.push([c.fila, c.columna, c.cantidad, c.costo]); });
+                filas.push(['Status de ST7', 'Personas', 'Costo']);
+                (d.porStatusCalificacion || []).forEach(function (r) { filas.push([r.clave, r.cantidad, r.costo]); });
+                filas.push([]);
+                filas.push(['Género', 'Personas']);
+                (d.porGenero || []).forEach(function (r) { filas.push([r.clave, r.cantidad]); });
+                filas.push([]);
+                filas.push(['Predio', 'Personas', 'Costo']);
+                (d.porPredio || []).forEach(function (r) { filas.push([r.clave, r.cantidad, r.costo]); });
+                filas.push([]);
+                filas.push(['Cuenta', 'Riesgos', 'Costo']);
+                (d.porCuenta || []).forEach(function (r) { filas.push([r.clave, r.cantidad, r.costo]); });
                 var csv = filas.map(function (f) {
                     return f.map(function (v) { return '"' + String(v === undefined ? '' : v).replace(/"/g, '""') + '"'; }).join(',');
                 }).join('\r\n');

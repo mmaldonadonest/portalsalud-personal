@@ -78,6 +78,7 @@ public class DashboardAccidentesService {
         Map<String, Acumulador> porCausaRt = new LinkedHashMap<>();
         Map<String, Acumulador> porStatus = new LinkedHashMap<>();
         Map<String, Acumulador> porPredio = new LinkedHashMap<>();
+        Map<String, Acumulador> porCuenta = new LinkedHashMap<>();
         Map<String, Long> porMes = new TreeMap<>();
         Map<String, Map<String, Acumulador>> predioTipo = new LinkedHashMap<>();
         Map<String, Map<String, Long>> tipoMes = new LinkedHashMap<>();
@@ -95,6 +96,9 @@ public class DashboardAccidentesService {
             String predioFila = predioFiltro.predioDe(fila.cuenta());
             String tipo = etiqueta(fila.tipoRiesgo());
             acumular(porPredio, predioFila, costo);
+            if (fila.cuenta() != null && !fila.cuenta().isBlank()) {
+                acumular(porCuenta, fila.cuenta().trim(), costo);
+            }
             acumular(predioTipo.computeIfAbsent(predioFila, k -> new LinkedHashMap<>()), tipo, costo);
 
             Optional<YearMonth> mes = mesDe(fila.fechaAccidente());
@@ -169,7 +173,10 @@ public class DashboardAccidentesService {
                         .map(e -> new SerieMensualDto(e.getKey(), e.getValue().entrySet().stream()
                                 .map(m -> new PuntoMensualDto(m.getKey(), m.getValue()))
                                 .toList()))
-                        .toList());
+                        .toList(),
+                // El WS no trae genero (AccidenteReporteDto no lo tiene): la grafica de genero queda vacia en este
+                // camino. La cuenta si llega. El arrastre del año anterior solo se calcula con la vista.
+                List.of(), aConteo(porCuenta), 0L);
     }
 
     /**
@@ -202,7 +209,10 @@ public class DashboardAccidentesService {
                         .map(e -> new SerieMensualDto(e.getKey(), e.getValue().entrySet().stream()
                                 .map(m -> new PuntoMensualDto(m.getKey(), m.getValue()))
                                 .toList()))
-                        .toList());
+                        .toList(),
+                vista.porDimension("GENERO", desde, hasta, predio, cuenta),
+                vista.porDimension("CUENTA", desde, hasta, predio, cuenta),
+                vista.conteoAnioAnterior(desde, predio, cuenta));
     }
 
     private static final class Acumulador {
