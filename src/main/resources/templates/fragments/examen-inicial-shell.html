@@ -681,7 +681,8 @@
 
                         <!-- Resto: texto / fecha / area / resultado en cuadricula -->
                         <div class="exini-grid" th:if="${!esDientes and !esExploracion and !esApnp and s.nombre != 'Inmunizaciones'}" th:with="otros=${s.items.?[type != 'SINO']}">
-                            <th:block th:each="it : ${otros}" th:if="${v.ayudas[it.fieldName] == null}">
+                            <!--/* 7-dic-2026: la «Nota de exploración física» es solo del post incapacidad (modulo Examen medico) */-->
+                            <th:block th:each="it : ${otros}" th:if="${v.ayudas[it.fieldName] == null and it.fieldName != 'TAG.EXM_NOTA_EXPLORACION'}">
                                 <div th:if="${it.type == 'TEXT'}" th:with="numerico=${#lists.contains({'SERV_ANTECEDENTESLAB.edad_inicio_laboral','SERV_ANTECEDENTESLAB.cantidad_trabajos'}, it.fieldName)},
                                                                          numAgo=${#lists.contains({'SERV_MED_ANT_GIN_OBSTETRICOS.MENARCA','SERV_MED_ANT_GIN_OBSTETRICOS.IVSA','SERV_MED_ANT_GIN_OBSTETRICOS.G','SERV_MED_ANT_GIN_OBSTETRICOS.P','SERV_MED_ANT_GIN_OBSTETRICOS.A','SERV_MED_ANT_GIN_OBSTETRICOS.C'}, it.fieldName)},
                                                                          fechaAgo=${#lists.contains({'SERV_MED_ANT_GIN_OBSTETRICOS.FUM','SERV_MED_ANT_GIN_OBSTETRICOS.FUP'}, it.fieldName)}">
@@ -741,6 +742,10 @@
                                                               : (${dxEspec} ? 'Detalle que el catálogo no trae (opcional, máximo 250 caracteres). No cuenta en las gráficas.' : '')"
                                               th:attr="maxlength=${dxEspec} ? 250 : null, data-opcional=${dxEspec} ? 'si' : null"
                                               th:text="${it.value}"></textarea>
+                                    <!-- 7-dic-2026 (SM): dice donde sale este texto -->
+                                    <div th:if="${it.fieldName == 'SERV_MED_RESULTADO_EXAMEN.OBSERVACIONES'}" class="form-text text-info">
+                                        <i class="ri-information-line me-1"></i>Este texto sale en el impreso del examen (Observaciones) y en la carta compromiso FT-SO-25, en «Condición a cumplir».
+                                    </div>
                                 </div>
                                 <!-- Dictamen como 5 botones grandes de color (mismos valores que el select del
                                      modulo general; el hidden conserva el name). -->

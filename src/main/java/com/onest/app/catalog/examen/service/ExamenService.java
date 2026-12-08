@@ -180,6 +180,13 @@ public class ExamenService {
     public static final String TAG_ASEO_BUCAL_FREC = "EXM_ASEO_BUCAL_FREC";
     public static final int MAX_ESPECIFICACION_DX = 250;
     /**
+     * 7-dic-2026 (SM via usuario): en el post incapacidad (FT-SO-13) la exploracion solo trae signos vitales y no
+     * habia donde anotar lo que el medico ve en la revision. Caja libre arriba de «Plan terapeutico», maximo 100
+     * palabras. Vive en SERV_MED_TAG (CONTENT es CLOB): no requiere SQL ni cambio al WS. Solo tipo 4 (VisibilidadTipo).
+     */
+    public static final String TAG_NOTA_EXPLORACION = "EXM_NOTA_EXPLORACION";
+    public static final int MAX_PALABRAS_NOTA_EXPLORACION = 100;
+    /**
      * 5-dic-2026 (usuario): «Carta compromiso» (FT-SO-25) como marca compartida Si/No, un solo dato por NSS. Se ve en
      * «Pruebas adicionales» (chips, como Ishihara) y junto al dictamen (casilla). Con Si se puede imprimir la carta con
      * CUALQUIER dictamen (antes solo Apto condicionado o restringido): a veces es apto y aun asi se ocupa. El tag se da
@@ -554,6 +561,11 @@ public class ExamenService {
         CATALOGO.put("Exploración física", new Seccion("SERV_MED_EXPLORACION_FISICA", List.of(
                 text("PESO", "Peso"), text("TALLA", "Talla"), text("IMC", "IMC"),
                 text("FC", "FC"), text("FR", "FR"), text("TA", "TA"), text("TEMP", "Temperatura"),
+                // 7-dic-2026 (SM): el perimetro de cintura y cadera (CINT/CAD del impreso) debe capturarse aqui, en
+                // Exploracion fisica junto a los signos, en TODOS los tipos. Antes solo estaban en «Datos generales del
+                // examen» (SpO2/agencia), colapsado, y el medico no los encontraba. tagSolo = mismo tag/grupo
+                // (CINTURA/CADERA, EXAMEN_FISICO) que ya leia el impreso; el WS no tiene columna para ellos.
+                tagSolo("CINTURA", "Cintura (cm)"), tagSolo("CADERA", "Cadera (cm)"),
                 // Constitucion, estado emocional, facies y marcha: en el PHP eran UN select cada uno y
                 // el texto elegido se guardaba en la primera columna del grupo (ECTOMORFICO,
                 // SERENIDAD, HIPOCRITA, PARKINSON); las demas columnas nunca se llenaron (13-oct-2026)
@@ -646,8 +658,12 @@ public class ExamenService {
         // 27-nov-2026 (usuario): las 4 pruebas FT-SO (sin Ishihara) tambien en el examen periodico del modulo Examen
         // medico. Mismos tags que en el examen inicial (el tag es por NSS, como todos los del modulo); que tipos la
         // ven lo dice VisibilidadTipo. 5-dic-2026: tambien «Carta compromiso»
-        List<Campo> adicionalesPeriodico = new java.util.ArrayList<>(PruebasAdicionales.PRUEBAS.stream()
-                .map(p -> tagCampo(PruebasAdicionales.TIPO_ITEM, p.tag(), p.codigo() + " " + p.titulo())).toList());
+        // 7-dic-2026 (respuesta de SM): Ishihara va en el EMNI y en el periodico, en ningun otro examen. Mismo tag
+        // EXM_ISHIHARA que el EMNI; primero, como en la banda del EMNI.
+        List<Campo> adicionalesPeriodico = new java.util.ArrayList<>();
+        adicionalesPeriodico.add(tagCampo("ISHIHARA", Ishihara.TAG, "Prueba de Ishihara"));
+        PruebasAdicionales.PRUEBAS.forEach(p -> adicionalesPeriodico.add(
+                tagCampo(PruebasAdicionales.TIPO_ITEM, p.tag(), p.codigo() + " " + p.titulo())));
         adicionalesPeriodico.add(tagCampo("CARTA", TAG_CARTA_COMPROMISO, "Carta compromiso (FT-SO-25)"));
         CATALOGO.put(PruebasAdicionales.SECCION, new Seccion("SERV_MED_PRUEBAS_ADIC", List.copyOf(adicionalesPeriodico)));
 
@@ -660,14 +676,18 @@ public class ExamenService {
         CATALOGO.put("Diagnóstico", new Seccion("SERV_MED_DIAGNOSTICO", List.of(
                 area("OBSERVACIONES", "Diagnóstico actual"),
                 tagCampo("AREA", TAG_ESPECIFICACION_DX, "Especificación (opcional)"))));
+        // 7-dic-2026: la nota de exploracion va ARRIBA del plan (pedido de SM); solo la ve el post incapacidad
         CATALOGO.put("Plan terapéutico", new Seccion("SERV_MED_PLAN_TERAPIA", List.of(
+                tagCampo("AREA", TAG_NOTA_EXPLORACION, "Nota de exploración física"),
                 area("OBSERVACIONES", "Plan terapéutico"))));
         // 5-dic-2026 (usuario): la casilla «Requiere carta compromiso» junto al dictamen. Mismo tag que los chips de
         // Pruebas adicionales (un solo dato); con Si se habilita imprimir la FT-SO-25 aunque sea apto.
         CATALOGO.put("Resultado del examen", new Seccion("SERV_MED_RESULTADO_EXAMEN", List.of(
                 new Campo("DICTAMEN", "Dictamen", "RESULTADO", false),
                 tagCampo("CARTA", TAG_CARTA_COMPROMISO, "Carta compromiso (FT-SO-25)"),
-                area("OBSERVACIONES", "Observaciones"))));
+                // 7-dic-2026 (SM): este texto es tambien la «Condicion a cumplir» de la carta; con «Observaciones» a
+                // secas no lo encontraban (una carta salio con «NA»)
+                area("OBSERVACIONES", "Observaciones / Condición a cumplir (carta compromiso)"))));
     }
 
     /** Grupo de secciones para agrupar los botones de navegacion en la UI. */
@@ -1087,6 +1107,13 @@ public class ExamenService {
                         // el maxlength de la pantalla se puede saltar; el impreso tiene espacio fijo
                         if (TAG_ESPECIFICACION_DX.equals(tipo) && v != null && v.trim().length() > MAX_ESPECIFICACION_DX) {
                             v = v.trim().substring(0, MAX_ESPECIFICACION_DX);
+                        }
+                        // el contador de la pantalla se puede saltar: el tope de 100 palabras se respeta aqui tambien
+                        if (TAG_NOTA_EXPLORACION.equals(tipo) && v != null) {
+                            String[] palabras = v.trim().split("\\s+");
+                            if (palabras.length > MAX_PALABRAS_NOTA_EXPLORACION) {
+                                v = String.join(" ", java.util.Arrays.copyOf(palabras, MAX_PALABRAS_NOTA_EXPLORACION));
+                            }
                         }
                         nuevosTags.put(tipo, v);
                     }

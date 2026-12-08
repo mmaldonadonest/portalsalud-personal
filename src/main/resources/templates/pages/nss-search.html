@@ -1113,14 +1113,15 @@
             window.exCartaVisible = function (sel) {
                 var carta = sel.parentElement.querySelector('.ex-carta');
                 if (!carta) { return; }
-                var elegido = sel.value;
-                var guardado = sel.getAttribute('data-guardado') || '';
-                var habilitado = exCartaAplica(elegido) && elegido === guardado;
-                carta.classList.toggle('d-none', !exCartaAplica(elegido));
+                // 5-dic-2026 (usuario): «que salga siempre», SIN condiciones. El boton de imprimir se ve y se habilita
+                // siempre; no se exige guardar ni un dictamen en especifico. El cuadrito «Requiere carta compromiso»
+                // solo deja registrado si se ocupa, no condiciona la impresion.
+                carta.classList.remove('d-none');
                 var btn = carta.querySelector('.ex-carta-btn');
-                if (btn) { btn.disabled = !habilitado; }
+                if (btn) { btn.disabled = false; }
                 var aviso = carta.querySelector('.ex-carta-aviso');
-                if (aviso) { aviso.textContent = habilitado ? 'Sale con el dictamen guardado.' : 'Guarda el examen para habilitar la carta.'; }
+                // 5-dic-2026 (usuario): warning concreto. La carta se arma con lo guardado, no con lo tecleado sin guardar.
+                if (aviso) { aviso.innerHTML = '<i class="ri-alert-line me-1"></i>Captura y guarda el examen primero: la carta se imprime con los datos guardados; lo que escribas sin guardar no aparecera.'; aviso.className = 'fs-sm fw-semibold text-warning ex-carta-aviso'; }
                 var res = carta.querySelector('.ex-carta-res');
                 if (res) { res.textContent = ''; }
             };
@@ -2080,6 +2081,25 @@
                     });
                 }
                 exSecPintarSino(card);
+            };
+
+            // 7-dic-2026 (SM): «Nota de exploración física» del post incapacidad, tope de 100 palabras. Lo que pase del
+            // tope se corta al escribir o pegar; el servidor vuelve a cortar al guardar (ExamenService.guardar).
+            window.exNotaPalabras = function (ta) {
+                var max = parseInt(ta.getAttribute('data-max-palabras'), 10) || 100;
+                var palabras = ta.value.trim() ? ta.value.trim().split(/\s+/) : [];
+                if (palabras.length > max) {
+                    // se conserva el texto tal cual hasta el final de la palabra numero max (respeta saltos de linea)
+                    var re = new RegExp('^\\s*(\\S+\\s+){' + (max - 1) + '}\\S+');
+                    var m = ta.value.match(re);
+                    ta.value = m ? m[0] : palabras.slice(0, max).join(' ');
+                    palabras = palabras.slice(0, max);
+                }
+                var cuenta = ta.parentElement.querySelector('.ex-nota-cuenta');
+                if (cuenta) {
+                    cuenta.textContent = palabras.length + ' de ' + max + ' palabras';
+                    cuenta.classList.toggle('text-danger', palabras.length >= max);
+                }
             };
 
             // Si/No con botones (16-oct-2026, examen-seccion.html): el select oculto sigue siendo el

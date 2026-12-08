@@ -40,7 +40,9 @@ public class SociedadEmpleadoRepository {
                             + "  SELECT TRIM(SOCIEDAD) SOCIEDAD FROM BIO_EMPLEADO"
                             + "   WHERE EMP_NSS = ? AND TRIM(SOCIEDAD) IS NOT NULL"
                             // 0 = activo y 1 = baja (usuario, 24-nov-2026): con reingresos manda el registro vigente
-                            + "   ORDER BY CASE EMP_STATUS WHEN 0 THEN 0 WHEN 1 THEN 1 ELSE 2 END"
+                            // 7-dic-2026: EMP_STATUS es texto en prod; un CASE simple contra el numero 0 truena con
+                            // ORA-00932 (expected CHAR got NUMBER) y la agencia caia al default
+                            + "   ORDER BY CASE TRIM(TO_CHAR(EMP_STATUS)) WHEN '0' THEN 0 WHEN '1' THEN 1 ELSE 2 END"
                             + ") WHERE ROWNUM = 1",
                     String.class, nss.trim());
             return filas.stream().findFirst();

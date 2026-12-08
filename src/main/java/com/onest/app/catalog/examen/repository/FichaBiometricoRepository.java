@@ -49,7 +49,9 @@ public class FichaBiometricoRepository {
                             + "    LEFT JOIN BIO_DIVISION_SAP dv ON dv.DIVISION = c.DIVISION"
                             + "   WHERE d.EMP_NSS = ?"
                             // 0 = activo y 1 = baja (usuario, 24-nov-2026): con reingresos manda el registro vigente
-                            + "   ORDER BY CASE d.EMP_STATUS WHEN 0 THEN 0 WHEN 1 THEN 1 ELSE 2 END,"
+                            // 7-dic-2026: EMP_STATUS es texto en prod; un CASE simple contra el numero 0 truena con
+                            // ORA-00932 (expected CHAR got NUMBER) y el impreso salia sin escolaridad ni area
+                            + "   ORDER BY CASE TRIM(TO_CHAR(d.EMP_STATUS)) WHEN '0' THEN 0 WHEN '1' THEN 1 ELSE 2 END,"
                             + "            CASE WHEN dv.DIVISION_NOMBRE IS NOT NULL THEN 0 ELSE 1 END"
                             + ") WHERE ROWNUM = 1",
                     (rs, i) -> new Extra(limpio(rs.getString(1)), limpio(rs.getString(2))), nss.trim());

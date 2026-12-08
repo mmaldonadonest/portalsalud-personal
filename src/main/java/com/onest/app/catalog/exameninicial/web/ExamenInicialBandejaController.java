@@ -40,6 +40,7 @@ public class ExamenInicialBandejaController {
                           @RequestParam(name = "desde", required = false) String desde,
                           @RequestParam(name = "hasta", required = false) String hasta,
                           @RequestParam(name = "origen", required = false) String origen,
+                          @RequestParam(name = "cuenta", required = false) String cuenta,
                           Model model) {
         List<SolicitudExamen> lista = new java.util.ArrayList<>();
         boolean disponible = true;
@@ -66,6 +67,20 @@ public class ExamenInicialBandejaController {
         lista.sort(java.util.Comparator.<SolicitudExamen>comparingInt(s -> orden.getOrDefault(s.estatus(), 4))
                 .thenComparing(s -> s.createdAt() == null ? java.time.LocalDateTime.MIN : s.createdAt(),
                         java.util.Comparator.reverseOrder()));
+
+        // 7-dic-2026 (SM): filtro por cuenta. La cuenta ya viene en la solicitud (OCR la saca del mismo getCuentas =
+        // biometrico_cuenta_SAP). Se filtra en memoria sobre la lista ya armada; las cuentas del desplegable se toman
+        // ANTES de filtrar, para poder cambiar de seleccion. El filtro por predio se quito para este WAR (decision del
+        // usuario 7-dic: las cuentas de la bandeja no tienen predio asignado en /admin/predios); version con predio en
+        // docs/filtro-bandeja-cuenta-y-predio-7dic.patch.
+        java.util.List<String> cuentas = lista.stream().map(SolicitudExamen::cuenta)
+                .filter(c -> c != null && !c.isBlank()).map(String::trim)
+                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        String cta = cuenta == null ? "" : cuenta.trim();
+        if (!cta.isEmpty()) {
+            lista.removeIf(s -> !cta.equalsIgnoreCase(s.cuenta() == null ? "" : s.cuenta().trim()));
+        }
+
         long pendientes = lista.stream().filter(s -> SolicitudExamen.PENDIENTE.equals(s.estatus())).count();
         long enCaptura = lista.stream().filter(s -> SolicitudExamen.EN_CAPTURA.equals(s.estatus())).count();
         model.addAttribute("solicitudes", lista);
@@ -78,6 +93,8 @@ public class ExamenInicialBandejaController {
         model.addAttribute("desde", desde == null ? "" : desde);
         model.addAttribute("hasta", hasta == null ? "" : hasta);
         model.addAttribute("origen", org);
+        model.addAttribute("cuenta", cta);
+        model.addAttribute("cuentas", cuentas);
         model.addAttribute("usuarioActual", usuarioActual());
         return "pages/examen-inicial-bandeja";
     }

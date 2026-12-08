@@ -77,6 +77,16 @@
                     <label class="form-label fs-xs text-muted mb-1">Hasta</label>
                     <input type="date" class="form-control form-control-sm" name="hasta" th:value="${hasta}">
                 </div>
+                <!--/* 7-dic-2026 (SM): Cuenta = las que ya trae la solicitud (OCR, mismo getCuentas). No toca OCR ni la
+                     base. El filtro por predio se quito (ver ExamenInicialBandejaController). */-->
+                <div class="col-6 col-md-2">
+                    <label class="form-label fs-xs text-muted mb-1">Cuenta</label>
+                    <select class="form-select form-select-sm" name="cuenta" id="bandejaCuenta">
+                        <option value="" th:selected="${cuenta == ''}">Todas</option>
+                        <option th:each="c : ${cuentas}" th:value="${c}"
+                                th:selected="${cuenta == c}" th:text="${c}">Cuenta</option>
+                    </select>
+                </div>
                 <div class="col-12 col-md-1 d-flex gap-1">
                     <button type="submit" class="btn btn-sm btn-primary flex-fill"><i class="ri-search-line"></i></button>
                     <a th:href="@{/examen-inicial/bandeja}" href="/examen-inicial/bandeja" class="btn btn-sm btn-outline-secondary" title="Limpiar filtros"><i class="ri-close-line"></i></a>

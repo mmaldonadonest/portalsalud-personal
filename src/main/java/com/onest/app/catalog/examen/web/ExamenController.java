@@ -286,6 +286,11 @@ public class ExamenController {
                 model.addAttribute("ftso31Enc", formatos.encabezado("FT-SO-31"));
             }
         }
+        // 7-dic-2026 (usuario): con «Carta compromiso ¿Lo requiere? Sí» (EMNI o Examen medico) la FT-SO-25 sale como
+        // una hoja mas del impreso (y del PDF que se archiva en Historico E.M.). El boton suelto sigue igual.
+        if ("SI".equalsIgnoreCase(d.v(com.onest.app.catalog.examen.service.ExamenService.TAG_CARTA_COMPROMISO).trim())) {
+            model.addAttribute("ftso25Enc", formatos.encabezado("FT-SO-25"));
+        }
         model.addAttribute("auto", auto != null && !auto.isBlank() && !"0".equals(auto));
         // Post incapacidad (tipo 4) usa la misma plantilla: ella cambia las hojas del FT-SO-04 por la del FT-SO-13
         return "pages/examen-documento";
@@ -332,21 +337,14 @@ public class ExamenController {
                 : org.springframework.http.ResponseEntity.badRequest().body(error);
     }
 
-    /** null si el examen guardado permite la carta; si no, el motivo para el usuario. */
+    /**
+     * 5-dic-2026 (usuario): «que salga siempre», sin condiciones. La carta FT-SO-25 se puede imprimir con cualquier
+     * dictamen y sin exigir que el examen este guardado (a veces es apto y aun asi se ocupa). Imprime los datos que
+     * tenga el examen; el medico decide cuando usarla con el cuadrito «Requiere carta compromiso». Se deja el metodo
+     * por si en el futuro se quiere volver a condicionar.
+     */
     private static String errorCarta(ExamenDocumentoService.Documento d) {
-        String dictamen = d.v("DICTAMEN");
-        if ("Apto condicionado".equals(dictamen) || "Apto restringido".equals(dictamen)) {
-            return null;
-        }
-        // 5-dic-2026 (usuario): «imprimir siempre». Si en el examen guardado se marco «Requiere carta compromiso»
-        // (tag EXM_CARTA_COMPROMISO = SI), la carta se puede imprimir con cualquier dictamen, incluido Apto: a veces
-        // es apto y aun asi se ocupa. Es la misma bandera que los chips de Pruebas adicionales y la casilla del dictamen.
-        if ("SI".equalsIgnoreCase(d.v("EXM_CARTA_COMPROMISO").trim())) {
-            return null;
-        }
-        return "La carta compromiso aplica con dictamen Apto condicionado o Apto restringido, o cuando marcas "
-                + "«Requiere carta compromiso». Dictamen guardado: " + (dictamen.isEmpty() ? "ninguno" : dictamen)
-                + ". Si lo acabas de cambiar o marcar, guarda el examen primero.";
+        return null;
     }
 
     /** Shell del examen: navegacion de secciones + contenedor in-page. */

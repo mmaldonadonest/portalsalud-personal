@@ -244,7 +244,8 @@
                  th:classappend="${'tipo-' + datosGenerales.tipoExamen}">
                 <!--
                   Datos generales del examen: tipo de examen (FT-SO-04/11: Admision, Periodico, Cambio
-                  de rol, Post incapacidad, Especial), SpO2, cintura y cadera (nuevos en la rev. 04).
+                  de rol, Post incapacidad, Especial) y SpO2. Cintura/cadera (rev. 04) se movieron a
+                  «Exploracion fisica» el 7-dic-2026 (SM), junto a los signos vitales.
                   EAV via SERV_MED_TAG con los MISMOS tipos que el legacy (tipoExamenInputO, STPO2),
                   asi el documento impreso los lee sin cambios. Form y boton propios, fuera de
                   #examenSecciones/#trabajosPrevios para que guardarExamen() no los mande al WS.
@@ -316,16 +317,9 @@
                                     <input type="number" min="0" max="100" step="1" class="form-control form-control-sm"
                                            name="spo2" id="examenSpo2" th:value="${datosGenerales.spo2}">
                                 </div>
-                                <div class="col-md-3">
-                                    <label class="form-label mb-1 fs-sm" for="examenCintura">Cintura (cm)</label>
-                                    <input type="number" min="0" step="0.1" class="form-control form-control-sm"
-                                           name="cintura" id="examenCintura" th:value="${datosGenerales.cintura}">
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label mb-1 fs-sm" for="examenCadera">Cadera (cm)</label>
-                                    <input type="number" min="0" step="0.1" class="form-control form-control-sm"
-                                           name="cadera" id="examenCadera" th:value="${datosGenerales.cadera}">
-                                </div>
+                                <!-- 7-dic-2026 (SM): Cintura y Cadera se movieron a «Exploración física», junto a los
+                                     signos vitales (Peso/Talla), para que el médico las encuentre. Aquí ya no van. -->
+
                                 <div class="col-12 d-flex justify-content-end align-items-center gap-3">
                                     <span id="datosGeneralesExamenResult" class="fs-sm"></span>
                                     <button type="button" class="btn btn-sm btn-primary" onclick="guardarDatosGeneralesExamen(this);">

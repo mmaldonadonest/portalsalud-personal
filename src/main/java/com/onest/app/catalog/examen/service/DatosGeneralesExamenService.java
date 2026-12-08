@@ -117,8 +117,15 @@ public class DatosGeneralesExamenService {
         String usuario = usuarioActual();
         repository.upsert(limpio, TIPO_EXAMEN, tipo, GRUPO_PERMISO, usuario);
         repository.upsert(limpio, SPO2, limpio(campos.get("spo2")), GRUPO_FISICO, usuario);
-        repository.upsert(limpio, CINTURA, limpio(campos.get("cintura")), GRUPO_FISICO, usuario);
-        repository.upsert(limpio, CADERA, limpio(campos.get("cadera")), GRUPO_FISICO, usuario);
+        // 7-dic-2026 (SM): Cintura/Cadera se capturan en «Exploración física» (examen normal) y se guardan por
+        // /examen/save. El form de Datos generales ya no las manda; solo se tocan si vienen en el mapa (lo manda el
+        // EMNI por guardarDesdeInicial). Sin este guard, «Guardar datos generales» del examen normal las borraria.
+        if (campos.containsKey("cintura")) {
+            repository.upsert(limpio, CINTURA, limpio(campos.get("cintura")), GRUPO_FISICO, usuario);
+        }
+        if (campos.containsKey("cadera")) {
+            repository.upsert(limpio, CADERA, limpio(campos.get("cadera")), GRUPO_FISICO, usuario);
+        }
         // AGENCIA (16-oct-2026): solo llega cuando la base no la trae (la pantalla no pinta el selector
         // en otro caso). Mismo tag y grupo que el examen inicial; vacia no se guarda para no borrar la
         // que eligio el inicial.

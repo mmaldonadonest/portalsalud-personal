@@ -484,6 +484,12 @@ public class ExamenInicialService {
                             || ExamenService.LENGUAJE_OBS.stream().anyMatch(o -> ("TAG." + o).equals(it.fieldName()))
                             // C-003 / P-056 (20-nov): la especificacion del diagnostico es opcional
                             || ("TAG." + ExamenService.TAG_ESPECIFICACION_DX).equals(it.fieldName())
+                            // 7-dic-2026: la nota de exploracion es solo del post incapacidad; el EMNI no la muestra
+                            || ("TAG." + ExamenService.TAG_NOTA_EXPLORACION).equals(it.fieldName())
+                            // 7-dic-2026: Cintura/Cadera entraron al catalogo de «Exploracion fisica» (examen medico);
+                            // el EMNI las captura en sus propios campos (cintura/cadera de signos vitales), no como TAG.*
+                            || ("TAG." + DatosGeneralesExamenService.CINTURA).equals(it.fieldName())
+                            || ("TAG." + DatosGeneralesExamenService.CADERA).equals(it.fieldName())
                             // 25-nov-2026: la frecuencia en texto del aseo bucal es nueva; no se exige
                             || ("TAG." + ExamenService.TAG_ASEO_BUCAL_FREC).equals(it.fieldName())
                             // Genitales: se captura UNO (masculino o femenino); cuenta abajo como un solo campo

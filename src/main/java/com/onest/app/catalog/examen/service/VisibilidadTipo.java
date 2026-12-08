@@ -74,6 +74,8 @@ public final class VisibilidadTipo {
             Map.entry("TAG.EXM_LENGUAJE_OBS", SIN_LENGUAJE),
             Map.entry("TAG.EXM_CONVER_FLUIDA_OBS", SIN_LENGUAJE),
             Map.entry("TAG.EXM_COHERENCIA_OBS", SIN_LENGUAJE),
+            // 7-dic-2026 (SM): nota de exploracion arriba del plan, SOLO post incapacidad (4); "" = sin tipo
+            Map.entry("TAG." + ExamenService.TAG_NOTA_EXPLORACION, Set.of("", "1", "2", "3", "5", "6", "7", "8")),
             Map.entry("SERV_MED_EXPLORACION_FISICA.ECTOMORFICO", SOLO_SIGNOS),
             Map.entry("SERV_MED_EXPLORACION_FISICA.SATISFACCION", SOLO_SIGNOS),
             Map.entry("SERV_MED_EXPLORACION_FISICA.COMP_TRABAJO", SOLO_SIGNOS),

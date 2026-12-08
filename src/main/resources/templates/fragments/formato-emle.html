@@ -456,7 +456,15 @@
             <td class="e">T/A</td><td th:text="${d.medida('TA', '')}"></td>
             <td class="e">T°</td><td th:text="${d.medida('TEMP', '°C')}"></td>
         </tr>
-        <tr th:each="i : ${#numbers.sequence(1, 8)}"><td class="linea" colspan="14"></td></tr>
+        <!--/* 7-dic-2026 (SM): la «Nota de exploración física» (tag, max. 100 palabras) va en los 8 renglones que el
+             formato deja para escribir a mano; ocupa la misma altura, asi el FT-SO-13 sigue en una hoja */-->
+        <tr th:if="${!#strings.isEmpty(d.texto('EXM_NOTA_EXPLORACION'))}">
+            <td colspan="14" style="height:104px; vertical-align:top; text-align:left; word-wrap:break-word; white-space:pre-line;"
+                th:text="${d.texto('EXM_NOTA_EXPLORACION')}"></td>
+        </tr>
+        <th:block th:if="${#strings.isEmpty(d.texto('EXM_NOTA_EXPLORACION'))}">
+            <tr th:each="i : ${#numbers.sequence(1, 8)}"><td class="linea" colspan="14"></td></tr>
+        </th:block>
     </table>
     <th:block th:replace="~{fragments/formato-emle :: cierre(true, true, null, 'YO CERTIFICO QUE LOS DATOS ANTERIORMENTE PROPORCIONADOS SON VERDADEROS Y ESTOY CONSCIENTE QUE CUALQUIER OMISIÓN O FALSIFICACIÓN PUEDEN SER MOTIVO DE DESPIDO, Y AUTORIZO AL SERVICIO MÉDICO DE LA COMPAÑÍA PARA QUE REALICE LOS EXÁMENES NECESARIOS CON MOTIVO DE MI TRABAJO PARA DETECCIÓN OPORTUNA Y ESTUDIO DE ENFERMEDADES O ACCIDENTES')}"></th:block>
 </div></td></tr>

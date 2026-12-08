@@ -2610,8 +2610,8 @@
 </th:block>
 <!--/* FT-SO-05 Cuestionario osteomuscular (9-nov-2026): una hoja mas, en TODOS los tipos de examen */-->
 <tr th:replace="~{fragments/osteomuscular :: impreso}"></tr>
-<!--/* C-069 Prueba de Ishihara (10-nov-2026): solo examen inicial (tipo 1) y solo si se capturo */-->
-<th:block th:if="${d.v('TIPO_CODIGO') == '1'}"><th:block th:replace="~{fragments/ishihara :: impreso}"></th:block></th:block>
+<!--/* C-069 Prueba de Ishihara (10-nov-2026): solo si se capturo. 7-dic-2026 (SM): examen inicial (1) y periodico (2) */-->
+<th:block th:if="${d.v('TIPO_CODIGO') == '1' or d.v('TIPO_CODIGO') == '2'}"><th:block th:replace="~{fragments/ishihara :: impreso}"></th:block></th:block>
 <!--/* Pruebas adicionales FT-SO-08, FT-SO-10, FT-SO-01 y FT-SO-14 (27-nov-2026): EMNI (1) y periodico (2), donde se
      capturan; cada hoja solo si se requirio */-->
 <th:block th:if="${d.v('TIPO_CODIGO') == '1' or d.v('TIPO_CODIGO') == '2'}">
@@ -2663,6 +2663,81 @@
                 </div>
             </td>
         </tr>
+    </table>
+</div></td></tr>
+<!--/* FT-SO-25 Carta compromiso (7-dic-2026, pedido del usuario): si el examen tiene marcado «¿Lo requiere? Sí»
+     (tag EXM_CARTA_COMPROMISO, EMNI o Examen medico), la carta sale como una hoja mas del impreso. Mismo contenido
+     que pages/formato-ft-so-25.html (el boton suelto), pero en tablas .emle: el PDF del servidor no entiende el
+     grid/flex de aquella plantilla. ExamenController pone ftso25Enc solo cuando va. */-->
+<tr class="hoja" th:if="${ftso25Enc != null}"><td><div class="emle"
+    th:with="tipoC=${d.v('TIPO_CODIGO')}, fechaC=${d.v('FECHA_EXAMEN')},
+             ingresoC=${tipoC == '1' or tipoC == '7'}, cambioC=${tipoC == '3'}, periodicoC=${tipoC == '2' or tipoC == '8'},
+             nombreC=${#strings.trim(d.v('nombre') + ' ' + d.v('apellidoP') + ' ' + d.v('apellidoM'))}">
+    <table class="f enc">
+        <tr>
+            <td rowspan="4" style="width:26%; vertical-align:middle; text-align:center">
+                <img th:src="@{/img/examen/Imagen1.png}" src="/img/examen/Imagen1.png" alt="" style="max-width:100%; max-height:48px">
+            </td>
+            <td colspan="2" class="titulo" th:text="${ftso25Enc.titulo()}">CARTA COMPROMISO</td>
+        </tr>
+        <tr><td>F. Implementación: [[${ftso25Enc.implementacion()}]]</td><td>Revisión: [[${ftso25Enc.revision()}]]</td></tr>
+        <tr><td>Clave de control: [[${ftso25Enc.clave()}]]</td><td>Reemplaza a: [[${ftso25Enc.reemplaza()}]]</td></tr>
+        <tr><td colspan="2">Motivo del cambio: [[${ftso25Enc.motivo()}]]</td></tr>
+    </table>
+    <table class="f" style="margin-top:8px">
+        <tr><td class="sec" colspan="6">APTO CONDICIONADO POR EL SERVICIO DE SALUD OCUPACIONAL</td></tr>
+        <tr>
+            <td class="x" th:text="${ingresoC} ? 'X' : ''"></td><td class="e">EXAMEN MÉDICO DE INGRESO</td><td class="e">FECHA</td>
+            <td th:text="${ingresoC} ? ${fechaC} : ''"></td>
+            <td class="x" th:text="${cambioC} ? 'X' : ''"></td><td>EXAMEN MÉDICO DE CAMBIO DE ROL &nbsp; FECHA: <span th:text="${cambioC} ? ${fechaC} : ''"></span></td>
+        </tr>
+        <tr>
+            <td class="x" th:text="${periodicoC} ? 'X' : ''"></td><td class="e">EXAMEN MÉDICO PERIÓDICO</td><td class="e">FECHA</td>
+            <td th:text="${periodicoC} ? ${fechaC} : ''"></td>
+            <td class="x"></td><td>CAMPAÑA DE SALUD &nbsp; FECHA:</td>
+        </tr>
+    </table>
+    <p style="font-weight:700; margin:10px 0 6px; font-size:9px">FIRMA DE ENTERADO Y EL COMPROMISO DE CORREGIR O ESTABILIZAR ALGUNA ALTERACIÓN DE SALUD QUE PADEZCA</p>
+    <table class="f">
+        <tr><td class="e">NOMBRE</td><td colspan="3" th:text="${nombreC}"></td><td class="e">PUESTO</td><td th:text="${d.v('puesto')}"></td></tr>
+        <tr><td class="e">ÁREA</td><td th:text="${d.v('DEPARTAMENTO')}"></td><td class="e">CUENTA</td><td th:text="${d.v('cuenta')}"></td>
+            <td class="e">AGENCIA</td><td th:text="${d.v('AGENCIA')}"></td></tr>
+        <tr><td class="sec" colspan="6">CONDICIÓN A CUMPLIR</td></tr>
+        <tr><td colspan="6" style="height:70px; white-space:pre-line" th:text="${d.v('OBSERVACIONESRESEXAM1')}"></td></tr>
+        <tr><td class="e" colspan="4" style="text-align:right">FECHA DE CUMPLIMIENTO</td><td colspan="2"></td></tr>
+    </table>
+    <table class="firmas" style="margin-top:34px">
+        <tr>
+            <td><div class="linea-firma"><b>TRABAJADOR</b><br><span th:text="${nombreC}"></span></div></td>
+            <td>
+                <img th:if="${medico != null and medico.firmaDataUri() != null}" th:src="${medico.firmaDataUri()}" alt="Firma del médico">
+                <div class="linea-firma"><b>SERVICIO MÉDICO</b><br>
+                    <span th:text="${medico != null ? medico.nombre() : ''}"></span>
+                    <span th:if="${medico != null and !#strings.isEmpty(medico.cedula())}" th:text="' · Cédula profesional ' + ${medico.cedula()}"></span></div>
+            </td>
+        </tr>
+    </table>
+    <p style="font-weight:700; margin:16px 0 0; font-size:9px">ENTERADOS:</p>
+    <table class="firmas" style="margin-top:34px">
+        <tr>
+            <td><div class="linea-firma"><b>JEFE INMEDIATO</b><br>Nombre y firma</div></td>
+            <td><div class="linea-firma"><b>RECURSOS HUMANOS</b><br>Nombre y firma</div></td>
+        </tr>
+    </table>
+    <p style="font-weight:700; margin:16px 0 6px; font-size:9px">AL NO CORREGIR O ESTABILIZAR LO ACORDADO, EL CUAL ES UNA CONDICIONANTE PARA LABORAR; SERÁ CANALIZADO A RECURSOS HUMANOS PARA LA SANCIÓN PERTINENTE.</p>
+    <table class="f" style="width:40%">
+        <tr><td class="e">CUMPLIÓ</td><td class="c">SÍ</td><td class="x"></td><td class="c">NO</td><td class="x"></td></tr>
+    </table>
+    <!--/* se firma al verificar el cumplimiento (despues), por eso va en blanco */-->
+    <table class="firmas" style="margin-top:34px">
+        <tr><td style="width:100%"><div class="linea-firma" style="width:50%; margin:0 auto"><b>SERVICIO MÉDICO</b><br>Nombre y firma</div></td></tr>
+    </table>
+    <table class="firmas" style="margin-top:14px">
+        <tr><td style="width:100%; text-align:right">
+            Elaboró: <b th:text="${elaboro != null and !#strings.isEmpty(elaboro.nombre())} ? ${elaboro.nombre()} : ''">Usuario</b>
+            <img th:if="${elaboro != null and elaboro.firmaDataUri() != null}" th:src="${elaboro.firmaDataUri()}" alt="Firma" style="max-height:30px; vertical-align:middle">
+            <span th:if="${elaboro == null or elaboro.firmaDataUri() == null}">&nbsp; Firma: ____________________</span>
+        </td></tr>
     </table>
 </div></td></tr></tbody>
 </table>

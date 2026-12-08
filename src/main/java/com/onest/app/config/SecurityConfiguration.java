@@ -141,8 +141,12 @@ public class SecurityConfiguration {
         return (request, response, authentication) -> {
             String principal = authentication.getPrincipal() == null
                     ? "null" : authentication.getPrincipal().getClass().getSimpleName();
-            log.info("[login] OK usuario={} autoridades={} principal={}",
-                    authentication.getName(), authentication.getAuthorities(), principal);
+            // sesion= (7-dic-2026, diagnostico de sesiones): primeros 4 caracteres, para seguirla hasta su
+            // «[sesion-diag] fin» (UsuariosEnLinea); nunca el id completo
+            jakarta.servlet.http.HttpSession sesionNueva = request.getSession(false);
+            log.info("[login] OK usuario={} autoridades={} principal={} sesion={}",
+                    authentication.getName(), authentication.getAuthorities(), principal,
+                    com.onest.app.web.SesionDiagnosticoFilter.corto(sesionNueva == null ? null : sesionNueva.getId()));
             // Bitacora (modulo Auditoria): el login es el unico evento que no pasa por un
             // handler MVC, por eso se registra aqui y no con @Auditado.
             auditoriaService.registrar("Sistema", "login", "Sesion", authentication.getName(),

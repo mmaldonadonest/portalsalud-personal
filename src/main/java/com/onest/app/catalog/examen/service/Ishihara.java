@@ -4,7 +4,8 @@ import java.util.List;
 
 /**
  * Prueba de Ishihara (vision de colores), C-069 (10-nov-2026, Word de SM punto 5; formato «prueba ishihara.xlsx»).
- * Solo en el examen inicial (decision del usuario 10-nov), hoja de Exploracion junto a Agudeza visual. Opcional:
+ * En el examen inicial (decision del usuario 10-nov), hoja de Exploracion junto a Agudeza visual; desde el 7-dic-2026
+ * (respuesta de SM) tambien en el periodico, en «Pruebas adicionales» del modulo Examen medico. Opcional:
  * no cuenta en el avance ni impide finalizar.
  *
  * <p>El formato de SM trae 4 versiones con las mismas laminas en distinto orden; el medico marca cual aplico

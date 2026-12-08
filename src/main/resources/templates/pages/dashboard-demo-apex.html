@@ -351,8 +351,11 @@
                     qs += '&predio=' + encodeURIComponent(predio);
                 }
                 try {
-                    var [resumenRes, incapacidadesRes, examenRes, accidentesRes, consultasRes, antidopingRes] = await Promise.all([
-                        fetch(contextPath + 'api/dashboard/resumen-general?' + qs),
+                    // 7-dic-2026: ya NO se pide api/dashboard/resumen-general (~11 s en prod): recalculaba UNO TRAS
+                    // OTRO los mismos 4 dashboards que esta pantalla ya pide aqui en paralelo. Los totales y la
+                    // tendencia combinada se arman abajo con resumenLocal(), con la misma cuenta que
+                    // DashboardResumenGeneralService (los numeros no cambian).
+                    var [incapacidadesRes, examenRes, accidentesRes, consultasRes, antidopingRes] = await Promise.all([
                         fetch(contextPath + 'api/dashboard/incapacidades?' + qs),
                         fetch(contextPath + 'api/dashboard/examen?' + qs),
                         fetch(contextPath + 'api/dashboard/accidentes?' + qs),
@@ -362,16 +365,17 @@
                     if (miCarga !== ultimaCarga) {
                         return;   // ya hay una carga mas nueva en camino
                     }
-                    if (!resumenRes.ok || !incapacidadesRes.ok || !examenRes.ok || !accidentesRes.ok || !consultasRes.ok || !antidopingRes.ok) {
-                        estado.textContent = 'Error al consultar los endpoints (HTTP ' + resumenRes.status + ').';
+                    var fallo = [incapacidadesRes, examenRes, accidentesRes, consultasRes, antidopingRes].find(function (r) { return !r.ok; });
+                    if (fallo) {
+                        estado.textContent = 'Error al consultar los endpoints (HTTP ' + fallo.status + ').';
                         return;
                     }
-                    var resumen = await resumenRes.json();
                     var incapacidades = await incapacidadesRes.json();
                     var examen = await examenRes.json();
                     var accidentes = await accidentesRes.json();
                     var consultas = await consultasRes.json();
                     var antidoping = await antidopingRes.json();
+                    var resumen = resumenLocal(incapacidades, accidentes, consultas, examen);
                     if (miCarga !== ultimaCarga) {
                         return;
                     }
@@ -393,6 +397,29 @@
                     console.error('[dashboard] error en cargar():', e);
                     estado.textContent = 'Error de red al consultar el dashboard: ' + e.message;
                 }
+            }
+
+            // Mismo resultado que DashboardResumenGeneralService.resumen(): suma de los 4 totales y tendencia
+            // combinada por mes (orden de texto del mes, como su TreeMap; «Sin fecha» incluido).
+            function resumenLocal(incapacidades, accidentes, consultas, examen) {
+                var porMes = {};
+                function acumular(puntos, campo) {
+                    (puntos || []).forEach(function (p) {
+                        var f = porMes[p.mes] || (porMes[p.mes] = { mes: p.mes, incapacidades: 0, accidentes: 0, consultas: 0, examenes: 0 });
+                        f[campo] += Number(p.cantidad) || 0;
+                    });
+                }
+                acumular(incapacidades.tendenciaMensual, 'incapacidades');
+                acumular(accidentes.tendenciaMensual, 'accidentes');
+                acumular(consultas.tendenciaMensual, 'consultas');
+                acumular(examen.tendenciaMensual, 'examenes');
+                var tI = Number(incapacidades.totalIncapacidades) || 0, tA = Number(accidentes.totalAccidentes) || 0,
+                    tC = Number(consultas.totalConsultas) || 0, tE = Number(examen.totalExamenes) || 0;
+                return {
+                    totalIncapacidades: tI, totalAccidentes: tA, totalConsultas: tC, totalExamenes: tE,
+                    totalGeneral: tI + tA + tC + tE,
+                    tendenciaMensual: Object.keys(porMes).sort().map(function (k) { return porMes[k]; })
+                };
             }
 
             function pintarKpis(resumen, antidoping) {

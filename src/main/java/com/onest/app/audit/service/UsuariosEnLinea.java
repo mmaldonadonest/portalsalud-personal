@@ -30,6 +30,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class UsuariosEnLinea implements HttpSessionListener {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(UsuariosEnLinea.class);
+
     static final Duration EN_LINEA = Duration.ofMinutes(5);
     static final Duration RETENCION = Duration.ofHours(12);
 
@@ -74,6 +76,31 @@ public class UsuariosEnLinea implements HttpSessionListener {
                     false));
         } catch (RuntimeException ignorada) {
             // la lista es informativa: nunca debe tumbar una peticion
+        }
+    }
+
+    /**
+     * Diagnostico de sesiones (7-dic-2026, ver SesionDiagnosticoFilter): una linea al terminar cada sesion de un
+     * usuario autenticado, con cuanto duro y cuanto llevaba sin peticiones. «vencida» = paso el tiempo de la sesion
+     * sin peticiones; «cerrada» = la cerro alguien antes (boton Cerrar sesion, bloqueo de Admin, invalidacion).
+     * Una «cerrada» con poco tiempo sin actividad y sin logout del usuario es la pista que se busca. Nunca lanza.
+     */
+    private void diagnosticoFin(HttpSession s) {
+        try {
+            Sesion x = sesiones.get(s.getId());
+            if (x == null) {
+                return;   // nunca se autentico (pantalla de login): no interesa
+            }
+            long ahora = System.currentTimeMillis();
+            long duroMin = (ahora - s.getCreationTime()) / 60_000;
+            long sinActSeg = (ahora - s.getLastAccessedTime()) / 1000;
+            int max = s.getMaxInactiveInterval();
+            String motivo = max > 0 && sinActSeg >= max - 5 ? "vencida" : "cerrada";
+            log.info("[sesion-diag] fin usuario={} sesion={} duro={} min sin_actividad={} min motivo={} ip={}",
+                    x.login(), com.onest.app.web.SesionDiagnosticoFilter.corto(s.getId()), duroMin, sinActSeg / 60,
+                    motivo, x.ip());
+        } catch (RuntimeException ignorada) {
+            // la sesion ya no deja leer sus tiempos: sin linea, sin romper nada
         }
     }
 
@@ -127,6 +154,7 @@ public class UsuariosEnLinea implements HttpSessionListener {
 
     @Override
     public void sessionDestroyed(HttpSessionEvent se) {
+        diagnosticoFin(se.getSession());
         // cerrar sesion o vencer: queda como desconectado con su ultima actividad
         abiertas.remove(se.getSession().getId());
         sesiones.computeIfPresent(se.getSession().getId(), (id, x) -> new Sesion(x.login(), x.usuario(), x.roles(), x.ip(),

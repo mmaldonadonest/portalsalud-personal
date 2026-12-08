@@ -136,7 +136,7 @@ public class AuditoriaService {
     }
 
     /** Detras del nginx de QA la IP real viene en X-Forwarded-For (primer valor). */
-    static String ipDe(HttpServletRequest request) {
+    public static String ipDe(HttpServletRequest request) {
         if (request == null) {
             return null;
         }
