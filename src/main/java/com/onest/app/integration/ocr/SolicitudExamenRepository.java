@@ -186,4 +186,62 @@ public class SolicitudExamenRepository {
     public int marcarNotificada(long id) {
         return jdbc.update("UPDATE SERV_MED_EXAMEN_SOLICITUD SET NOTIFICADO_AT = SYSTIMESTAMP, UPDATED_AT = SYSTIMESTAMP WHERE ID = ?", id);
     }
+
+    // ---- Llegada del candidato (8-dic-2026, docs/script-prod/solicitud-llegada-8dic.sql) ----------------------
+    // Consulta aparte de COLS a proposito: si el WAR llega antes que el .sql, las columnas LLEGADA_* no existen y
+    // solo falla esto (la bandeja sigue, sin el boton), no todo lo que lee solicitudes.
+
+    private static final String COLS_LLEGADA = "ID, LLEGADA_AT, LLEGADA_POR, LLEGADA_REG_AT, LLEGADA_ANTES, LLEGADA_QUITADA_AT";
+
+    private static final RowMapper<Llegada> MAPPER_LLEGADA = (rs, i) -> new Llegada(rs.getLong("ID"), ts(rs, "LLEGADA_AT"),
+            rs.getString("LLEGADA_POR"), ts(rs, "LLEGADA_REG_AT"), ts(rs, "LLEGADA_ANTES"), ts(rs, "LLEGADA_QUITADA_AT"));
+
+    /** Llegadas de esas solicitudes (solo las que tienen algo). Lanza DataAccessException si faltan las columnas. */
+    public java.util.Map<Long, Llegada> llegadas(java.util.Collection<Long> ids) {
+        java.util.Map<Long, Llegada> res = new java.util.HashMap<>();
+        List<Long> todos = ids.stream().filter(x -> x != null && x > 0).distinct().toList();
+        // Oracle acepta hasta 1000 valores en un IN
+        for (int i = 0; i < todos.size(); i += 900) {
+            List<Long> parte = todos.subList(i, Math.min(i + 900, todos.size()));
+            String huecos = String.join(",", java.util.Collections.nCopies(parte.size(), "?"));
+            jdbc.query("SELECT " + COLS_LLEGADA + " FROM SERV_MED_EXAMEN_SOLICITUD WHERE ID IN (" + huecos + ")"
+                    + " AND (LLEGADA_AT IS NOT NULL OR LLEGADA_QUITADA_AT IS NOT NULL)", MAPPER_LLEGADA, parte.toArray())
+                    .forEach(l -> res.put(l.solicitudId(), l));
+        }
+        return res;
+    }
+
+    /** Llegada de una solicitud; vacia si no tiene. Lanza DataAccessException si faltan las columnas. */
+    public Optional<Llegada> llegada(long id) {
+        return jdbc.query("SELECT " + COLS_LLEGADA + " FROM SERV_MED_EXAMEN_SOLICITUD WHERE ID = ?", MAPPER_LLEGADA, id)
+                .stream().findFirst();
+    }
+
+    /** Hora actual de la base (Mexico). El Tomcat de prod puede estar en UTC: «ahora» siempre se toma de aqui. */
+    public LocalDateTime ahoraBase() {
+        return jdbc.queryForObject("SELECT CAST(SYSTIMESTAMP AS TIMESTAMP) FROM DUAL", (rs, i) -> rs.getTimestamp(1).toLocalDateTime());
+    }
+
+    /** Primera llegada (o de nuevo, tras quitarla). Solo si no tiene una vigente y la solicitud sigue viva. */
+    public int registrarLlegada(long id, LocalDateTime hora, String usuario) {
+        return jdbc.update("UPDATE SERV_MED_EXAMEN_SOLICITUD SET LLEGADA_AT = ?, LLEGADA_POR = ?, LLEGADA_REG_AT = SYSTIMESTAMP,"
+                + " LLEGADA_ANTES = NULL, LLEGADA_QUITADA_AT = NULL, UPDATED_AT = SYSTIMESTAMP"
+                + " WHERE ID = ? AND LLEGADA_AT IS NULL AND ESTATUS IN ('PENDIENTE','EN_CAPTURA')",
+                Timestamp.valueOf(hora), usuario, id);
+    }
+
+    /** Cambia la hora de una llegada vigente; la anterior queda en LLEGADA_ANTES. Tambien ya finalizado. */
+    public int corregirLlegada(long id, LocalDateTime hora, String usuario) {
+        return jdbc.update("UPDATE SERV_MED_EXAMEN_SOLICITUD SET LLEGADA_ANTES = LLEGADA_AT, LLEGADA_AT = ?, LLEGADA_POR = ?,"
+                + " LLEGADA_REG_AT = SYSTIMESTAMP, UPDATED_AT = SYSTIMESTAMP"
+                + " WHERE ID = ? AND LLEGADA_AT IS NOT NULL AND ESTATUS IN ('PENDIENTE','EN_CAPTURA','FINALIZADO')",
+                Timestamp.valueOf(hora), usuario, id);
+    }
+
+    /** Quita una llegada marcada por error (solo con el examen sin finalizar). */
+    public int quitarLlegada(long id, String usuario) {
+        return jdbc.update("UPDATE SERV_MED_EXAMEN_SOLICITUD SET LLEGADA_ANTES = LLEGADA_AT, LLEGADA_AT = NULL, LLEGADA_POR = ?,"
+                + " LLEGADA_REG_AT = SYSTIMESTAMP, LLEGADA_QUITADA_AT = SYSTIMESTAMP, UPDATED_AT = SYSTIMESTAMP"
+                + " WHERE ID = ? AND LLEGADA_AT IS NOT NULL AND ESTATUS IN ('PENDIENTE','EN_CAPTURA')", usuario, id);
+    }
 }

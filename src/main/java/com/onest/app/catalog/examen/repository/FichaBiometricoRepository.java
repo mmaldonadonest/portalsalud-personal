@@ -116,6 +116,56 @@ public class FichaBiometricoRepository {
     }
 
     /**
+     * Reingreso (8-dic-2026, usuario; caso 35159647052: ingreso 22-oct, baja por abandono, EMNI apto 8-dic): quien
+     * esta de baja en el biometrico y tiene un examen inicial finalizado POSTERIOR a la fecha de ingreso de su
+     * registro de baja esta reingresando; la ficha muestra eso en lugar de «Baja». El EMNI que lo llevo a su primera
+     * contratacion es anterior a ese ingreso y no cuenta. Sin fecha de ingreso no se puede saber: null (sigue «Baja»).
+     * Solo llamar cuando {@link #baja} no es null. null si no hay reingreso o si no se pudo leer.
+     */
+    public Reingreso reingreso(String nss) {
+        if (nss == null || nss.isBlank()) {
+            return null;
+        }
+        try {
+            List<Reingreso> filas = jdbc.query(
+                    "SELECT h.FECHA_EXAMEN, h.DICTAMEN FROM SERV_MED_EXAMEN_HISTORICO h"
+                            + " WHERE h.NSS = ? AND h.ORIGEN = ?"
+                            + "   AND h.FECHA_EXAMEN > (SELECT MAX(e.EMP_FECHAI) FROM BIO_EMPLEADO e"
+                            + "                          WHERE e.EMP_NSS = ? AND TRIM(TO_CHAR(e.EMP_STATUS)) = '1')"
+                            + " ORDER BY h.FECHA_EXAMEN DESC, h.ID DESC FETCH FIRST 1 ROWS ONLY",
+                    (rs, i) -> new Reingreso(rs.getTimestamp("FECHA_EXAMEN").toLocalDateTime().toLocalDate(),
+                            limpio(rs.getString("DICTAMEN"))),
+                    nss.trim(), ExamenHistoricoRepository.ORIGEN_INICIAL, nss.trim());
+            return filas.isEmpty() ? null : filas.get(0);
+        } catch (DataAccessException ex) {
+            log.warn("[ficha] no se pudo leer el reingreso de {}: {}", nss, ex.getMostSpecificCause().getMessage());
+            return null;
+        }
+    }
+
+    /** Examen inicial de reingreso: fecha y dictamen (apto, apto_condicionado, no_apto...). */
+    public record Reingreso(java.time.LocalDate fecha, String dictamen) {
+        /** «Reingreso: examen inicial 08/12/2026 (Apto)». */
+        public String texto() {
+            String d = switch (dictamen) {
+                case "apto" -> "Apto";
+                case "apto_condicionado" -> "Apto condicionado";
+                case "apto_restringido" -> "Apto restringido";
+                case "no_apto" -> "No apto";
+                case "pendiente_estudios" -> "Pendiente estudios";
+                default -> dictamen;
+            };
+            return "Reingreso: examen inicial " + fecha.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + (d.isEmpty() ? "" : " (" + d + ")");
+        }
+
+        /** Apto en cualquiera de sus formas va en verde; lo demas en amarillo. */
+        public boolean apto() {
+            return dictamen.startsWith("apto");
+        }
+    }
+
+    /**
      * tipo = BIO_EMPLEADO.TIPOBAJA tal cual (p. ej. "Z4"); motivo = su descripcion en BIO_MOTIVO_BAJA
      * ("Bajo Desempeño"). Cualquiera puede venir vacio.
      */

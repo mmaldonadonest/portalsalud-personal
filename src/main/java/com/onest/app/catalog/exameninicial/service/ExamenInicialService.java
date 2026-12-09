@@ -230,7 +230,7 @@ public class ExamenInicialService {
                     // C-069 (10-nov): Ishihara junto a Agudeza visual (opcional)
                     List.of("Exploración física", "Cráneo", "Agudeza visual",
                             com.onest.app.catalog.examen.service.Ishihara.SECCION, "Oídos", "Cuello", "Nariz", "Tórax")),
-            new Hoja(8, "Columna y piel", "Columna, abdomen, extremidades, piel y osteomuscular", "Sí pone el texto del formato; con No escribe el hallazgo. «Todo normal» pone Sí en todo el bloque. Al final, el cuestionario osteomuscular (FT-SO-05).", "SECCIONES",
+            new Hoja(8, "Columna y piel", "Columna, abdomen, extremidades, piel y osteomuscular", "Sí pone el texto del formato; con No escribe el hallazgo. «Todo normal» pone Sí en todo el bloque; «Todo normal en la hoja» lo hace en todos y pone 0 en lo vacío del osteomuscular (FT-SO-05), que va al final.", "SECCIONES",
                     // FT-SO-05 (9-nov-2026): el cuestionario osteomuscular va en todos los examenes; aqui, junto a columna y extremidades
                     List.of("Columna vertebral", "Columna (movilidad)", "Abdomen", "Genitales", "Urinario", "Extremidades", "Piel",
                             com.onest.app.catalog.examen.service.Osteomuscular.SECCION)),

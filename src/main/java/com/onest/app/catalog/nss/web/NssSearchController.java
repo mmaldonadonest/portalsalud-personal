@@ -53,7 +53,12 @@ public class NssSearchController {
                 model.addAttribute("profesion", sol == null || sol.profesionOficio() == null ? "" : sol.profesionOficio().trim());
                 model.addAttribute("departamento", extra.departamento());
                 // Baja en el biometrico (24-nov-2026): el WS Catalogo/usuario no la trae
-                model.addAttribute("baja", result.candidatoOcr() ? null : fichaBiometrico.baja(result.empleado().nss()));
+                var baja = result.candidatoOcr() ? null : fichaBiometrico.baja(result.empleado().nss());
+                // 8-dic-2026 (usuario): de baja pero con examen inicial posterior a su ingreso = reingreso; la ficha
+                // muestra solo «Reingreso: examen inicial dd/mm/aaaa (Apto)», que es su estatus nuevo
+                var reingreso = baja == null ? null : fichaBiometrico.reingreso(result.empleado().nss());
+                model.addAttribute("baja", reingreso == null ? baja : null);
+                model.addAttribute("reingreso", reingreso);
                 model.addAttribute("telefonoSalud", documentoService.telefonoSalud(result.empleado().nss()));
             }
         } catch (IllegalArgumentException ex) {

@@ -292,6 +292,7 @@
                         if (document.getElementById('paseSalidaWrap')) {
                             togglePaseSalida();
                             toggleFormatosConsulta();
+                            osteoObligatorio();
                         }
                     } else {
                         mc.innerHTML = '<div class="alert alert-danger mb-0">Error al cargar el módulo (HTTP ' + response.status + ').</div>';
@@ -788,10 +789,64 @@
                 }
             }
 
+            // 8-dic-2026 (lamina 2 de SM): «Osteomuscular» (antes Área anatómica) es el detalle de la causa;
+            // obligatorio solo con tipo Fisioterapia o con causa osteomuscular. El servidor lo vuelve a revisar.
+            function osteoRequerido(f) {
+                if (!f || !f.areaAnatomica) { return false; }
+                var causa = (f.causa && f.causa.value) || '';
+                return f.tipoConsulta.value === 'fisioterapia'
+                    || /ALGIA|CONTUSION|CERVICAL|DORSAL|LUMBAR|FISIOTERAPIA/i.test(causa);
+            }
+            window.osteoObligatorio = function () {
+                var f = document.getElementById('consultaAltaForm');
+                var marca = document.getElementById('areaAnatomicaReq');
+                if (marca) { marca.style.display = osteoRequerido(f) ? '' : 'none'; }
+            };
+            // Muestra el mensaje junto al boton y en la barra de estado, y lleva el foco al campo
+            function consultaFalta(el, msj) {
+                if (el) {
+                    el.classList.add('is-invalid');
+                    var quitar = function () { el.classList.remove('is-invalid'); el.removeEventListener('input', quitar); el.removeEventListener('change', quitar); };
+                    el.addEventListener('input', quitar);
+                    el.addEventListener('change', quitar);
+                }
+                var res = document.getElementById('consultaGuardarResult');
+                if (res) { res.className = 'fs-sm text-danger'; res.textContent = msj; }
+                status.textContent = msj;
+                if (el) { el.focus(); }
+            }
+
             window.guardarConsulta = function (btn) {
+                // 8-dic-2026 (lamina 3 de SM): signos vitales y motivo obligatorios en todos los tipos
+                var fReq = document.getElementById('consultaAltaForm');
+                var resPrevio = document.getElementById('consultaGuardarResult');
+                if (resPrevio) { resPrevio.textContent = ''; }
+                if (fReq) {
+                    var vacios = Array.prototype.filter.call(fReq.querySelectorAll('[data-consulta-req]'), function (el) {
+                        var vacio = !el.value.trim();
+                        el.classList.toggle('is-invalid', vacio);
+                        if (vacio && !el.dataset.reqListo) {
+                            el.dataset.reqListo = '1';
+                            el.addEventListener('input', function () { el.classList.remove('is-invalid'); });
+                        }
+                        return vacio;
+                    });
+                    if (vacios.length) {
+                        var nombres = vacios.map(function (el) {
+                            var l = fReq.querySelector('label[for="' + el.id + '"]');
+                            return l ? l.textContent.replace('*', '').trim() : el.name;
+                        });
+                        consultaFalta(vacios[0], 'Faltan datos obligatorios: ' + nombres.join(', ') + '.');
+                        return;
+                    }
+                    if (osteoRequerido(fReq) && !fReq.areaAnatomica.value) {
+                        consultaFalta(fReq.areaAnatomica, 'Con fisioterapia o causa osteomuscular, elige el detalle en «Osteomuscular».');
+                        return;
+                    }
+                }
                 var diagnostico = document.getElementById('diagnostico');
                 if (diagnostico && !diagnostico.value.trim()) {
-                    status.textContent = 'Selecciona al menos un diagnóstico del catálogo ICD antes de guardar.';
+                    consultaFalta(document.getElementById('icdConsult'), 'Selecciona al menos un diagnóstico del catálogo ICD antes de guardar.');
                     return;
                 }
                 // Pase de salida FT-SO-02: motivo y hora de salida obligatorios (el servidor lo vuelve a revisar)
@@ -818,7 +873,18 @@
                     var falta = null;
                     var primerMed = fc.querySelector('#medFilas input[name="medMedicamento"]');
                     var algunMed = Array.prototype.some.call(fc.querySelectorAll('#medFilas input[name="medMedicamento"]'), function (i) { return i.value.trim(); });
+                    // 8-dic-2026 (usuario): en cada medicamento anotado, gramaje, duracion y frecuencia son obligatorios
+                    var incompleto = null;
+                    if (fc.medGenerar.checked) {
+                        Array.prototype.some.call(fc.querySelectorAll('#medFilas .med-fila'), function (fila) {
+                            if (!fila.querySelector('[name="medMedicamento"]').value.trim()) { return false; }
+                            incompleto = Array.prototype.filter.call(fila.querySelectorAll('[name="medGramaje"],[name="medDuracion"],[name="medFrecuencia"]'),
+                                function (i) { return !i.value.trim(); })[0] || null;
+                            return !!incompleto;
+                        });
+                    }
                     if (fc.medGenerar.checked && !algunMed) { falta = [primerMed, 'En el pase de medicamento anota al menos un medicamento.']; }
+                    else if (incompleto) { falta = [incompleto, 'En el pase de medicamento anota gramaje, duración y frecuencia de cada medicamento.']; }
                     else if (esPruebas && !fc.pruebaAnticuerpos.value.trim()) { falta = [fc.pruebaAnticuerpos, 'En pruebas especiales indica la prueba (anticuerpos contra...).']; }
                     else if (fc.tipoConsulta.value === 'fisioterapia' && !fc.fisioDxFisio.value.trim()) { falta = [fc.fisioDxFisio, 'En la nota de fisioterapia anota el diagnóstico fisioterapéutico.']; }
                     if (falta) {
@@ -848,6 +914,7 @@
                         var filasMed = document.getElementById('medFilas');
                         if (filasMed) { filasMed.innerHTML = ''; }
                         toggleFormatosConsulta();
+                        osteoObligatorio();
                         var resEl = document.getElementById('consultaGuardarResult');
                         extras.forEach(function (x) {
                             var a = document.createElement('a');
@@ -895,7 +962,7 @@
                 }
                 document.getElementById('medWrap').style.display = f.medGenerar.checked ? '' : 'none';
                 if (f.medGenerar.checked && !document.querySelector('#medFilas .med-fila')) {
-                    medAgregarFila();
+                    medDesdeTratamiento(false);
                 }
                 var pruebas = f.tipoConsulta.value === 'pruebas_especiales';
                 document.getElementById('pruebaWrap').style.display = pruebas ? '' : 'none';
@@ -939,7 +1006,26 @@
             };
             // Varios medicamentos por pase (SM 20-oct-2026): un renglon por medicamento, mismos nombres de campo
             // (el servidor los recibe como listas en el mismo orden). Se arma con DOM, sin plantilla Thymeleaf.
-            window.medAgregarFila = function () {
+            // 8-dic-2026 (lamina 4 de SM): cada renglon del Tratamiento («* IBUPROFENO») pasa como un medicamento
+            // del pase, sin vinetas. reemplazar=true (boton «Tomar del tratamiento») borra lo capturado antes,
+            // con confirmacion si ya habia algo. Sin tratamiento queda un renglon vacio, como antes.
+            window.medDesdeTratamiento = function (reemplazar) {
+                var cont = document.getElementById('medFilas');
+                var trat = document.getElementById('tratamiento');
+                if (!cont) { return; }
+                var renglones = (trat ? trat.value : '').split(/\r?\n/).map(function (l) {
+                    return l.replace(/^\s*(?:[-*•·]+|\d+[.)])\s*/, '').trim();
+                }).filter(function (l) { return l; });
+                if (reemplazar) {
+                    if (!renglones.length) { status.textContent = 'El Tratamiento está vacío: no hay nada que tomar.'; return; }
+                    var capturado = Array.prototype.some.call(cont.querySelectorAll('input'), function (i) { return i.value.trim(); });
+                    if (capturado && !confirm('Se reemplazan los medicamentos capturados por los renglones del Tratamiento. ¿Continuar?')) { return; }
+                    cont.innerHTML = '';
+                }
+                if (!renglones.length) { medAgregarFila(); return; }
+                renglones.forEach(function (r) { medAgregarFila(r.substring(0, 200)); });
+            };
+            window.medAgregarFila = function (medicamento) {
                 var cont = document.getElementById('medFilas');
                 if (!cont) { return; }
                 var fila = document.createElement('div');
@@ -964,6 +1050,7 @@
                     inp.className = 'form-control form-control-sm';
                     inp.name = c.nombre;
                     inp.placeholder = c.ejemplo;
+                    if (c.nombre === 'medMedicamento' && typeof medicamento === 'string') { inp.value = medicamento; }
                     inp.addEventListener('input', function () { inp.classList.remove('is-invalid'); });
                     col.appendChild(lbl);
                     col.appendChild(inp);
@@ -2549,6 +2636,67 @@
                     var bloque = sw.closest('.exini-grupo') || sw.closest('.exini-bloque');
                     if (bloque) { sw.checked = exIniEsNormal(bloque, sw.getAttribute('data-modo')); }
                 });
+                // «Todo normal en la hoja» (8-dic-2026): encendido solo si todos los bloques de su hoja lo estan
+                root.querySelectorAll('input[data-hoja-todo]').forEach(function (sw) {
+                    var bloques = exIniHojaSwitches(sw);
+                    sw.checked = bloques.length > 0 && bloques.every(function (b) { return b.checked; });
+                });
+            };
+
+            // 8-dic-2026 (usuario): «No usa lentes» en Agudeza visual del EMNI: N/A en los dos campos CON lentes (CL).
+            // Los SIN lentes (OD/OIZ) no se tocan. Se disparan input/change como si se escribiera a mano
+            // (autoguardado, contador de faltantes).
+            window.exIniNoUsaLentes = function (btn) {
+                var bloque = btn.closest('.exini-bloque');
+                if (!bloque) { return; }
+                ['TAG.LENTEOJODERECHOEXP', 'TAG.LENTEOJOIZQUIERDOEXP'].forEach(function (n) {
+                    var inp = bloque.querySelector('[name="' + n + '"]');
+                    if (!inp || inp.value === 'N/A') { return; }
+                    inp.value = 'N/A';
+                    inp.dispatchEvent(new Event('input', { bubbles: true }));
+                    inp.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+            };
+
+            // Interruptores «Todo normal» de los bloques de la hoja (sin «No aplica» de empleos ni AGO)
+            function exIniHojaSwitches(sw) {
+                var hoja = sw.closest('.exini-hoja');
+                return hoja ? Array.prototype.slice.call(hoja.querySelectorAll('.exini-switch input[data-modo]:not([data-empleo])')) : [];
+            }
+
+            // 8-dic-2026 (usuario, opcion c): «Todo normal en la hoja». Encendido: aplica el «Todo normal» de cada
+            // bloque (una sola confirmacion si hay renglones con No) y pone 0 en lo VACIO del osteomuscular, sin tocar
+            // un grado ya capturado. Apagado: limpia los bloques con confirmacion; el osteomuscular no se toca.
+            window.exIniHojaTodoNormal = function (sw) {
+                var hoja = sw.closest('.exini-hoja');
+                var bloques = exIniHojaSwitches(sw).map(function (b) {
+                    return { sw: b, modo: b.getAttribute('data-modo'), el: b.closest('.exini-grupo') || b.closest('.exini-bloque') };
+                }).filter(function (x) { return x.el; });
+                if (sw.checked) {
+                    var conNo = 0;
+                    bloques.forEach(function (x) {
+                        if (x.modo !== 'okno') { return; }
+                        x.el.querySelectorAll('.exini-okno').forEach(function (f) {
+                            var s = exIniOkNoSel(f);
+                            if (s && s.value === 'NO' && !f.hasAttribute('data-normal-no')) { conNo++; }
+                        });
+                    });
+                    if (conNo && !window.confirm('Hay ' + conNo + (conNo === 1 ? ' renglón con No' : ' renglones con No')
+                            + ' en esta hoja. ¿Poner todo en Sí (normal)?')) {
+                        exIniRefrescarSwitches();
+                        return;
+                    }
+                    bloques.forEach(function (x) { exIniAplicarNormal(x.el, x.modo); });
+                    osteoLlenarVacios(hoja.querySelector('[data-osteo-raiz]'));
+                } else {
+                    if (!window.confirm('¿Limpiar los ' + bloques.length + ' bloques de esta hoja? El osteomuscular no se toca.')) {
+                        exIniRefrescarSwitches();
+                        return;
+                    }
+                    bloques.forEach(function (x) { exIniLimpiarBloque(x.el, x.modo); });
+                }
+                exIniProgramarAutosave();
+                exIniRefrescarSwitches();
             };
 
             window.exIniSwitchNormal = function (sw) {
@@ -3199,6 +3347,19 @@
                 });
                 // el grado de curvatura/desviacion (data-min) ya lo bloqueo y vacio osteoPintar al quedar Normal
                 zona.querySelectorAll('.osteo-cel:not([data-min])').forEach(function (el) { osteoCelda(el, '0'); });
+                osteoGuardar(raiz);
+            };
+            // 8-dic-2026 (usuario): el «Todo normal» de Exploracion fisica (Examen medico) tambien llena el FT-SO-05,
+            // pero SOLO lo vacio: un grado ya capturado (1-4 o 0) y una curvatura/desviacion anormal se respetan.
+            // Distinto del «Todo normal» de adentro del osteomuscular (osteoNormal), que pone 0 en todo y pregunta.
+            window.osteoLlenarVacios = function (raiz) {
+                if (!raiz) { return; }
+                raiz.querySelectorAll('.osteo-op').forEach(function (el) {
+                    if (el.value === '') { el.value = 'NORMAL'; osteoPintar(el); }
+                });
+                raiz.querySelectorAll('.osteo-cel:not([data-min])').forEach(function (el) {
+                    if (el.value === '' && !el.disabled) { osteoCelda(el, '0'); }
+                });
                 osteoGuardar(raiz);
             };
             // Celda de grado 0-4 (opcion A, 10-nov): clic sube (vacio -> 0 -> ... -> 4 -> 0), clic derecho baja,
@@ -4162,9 +4323,15 @@
                         + '</div>';
                 });
                 var todos = panes.some(function (p) { return !exOcultoTipo(p) && p.querySelector('.card-header [onclick^="exSecTodoNormal"]'); });
+                // 8-dic-2026: el grupo de Exploracion fisica tambien llena el Osteomuscular (exListaTodoNormal)
+                var conOsteo = panes.some(function (p) { return p.getAttribute('data-seccion') === 'Exploración física'; })
+                    && !!document.querySelector('#examenAccordion .tab-pane[data-seccion="Osteomuscular (FT-SO-05)"]');
                 pane.innerHTML = '<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">'
-                    + '<span class="fs-sm text-muted">Pica el nombre para capturar la sección; la palomita aplica «Todo normal» en lo vacío.</span>'
-                    + (todos ? '<button type="button" class="btn btn-sm btn-outline-success" onclick="exListaTodoNormal(this)"><i class="ri-check-double-line me-1"></i>Todo normal</button>' : '')
+                    + '<span class="fs-sm text-muted">Pica el nombre para capturar la sección; la palomita aplica «Todo normal» en lo vacío.'
+                    + (conOsteo ? ' «Todo normal» también pone 0 en lo vacío del Osteomuscular (FT-SO-05).' : '') + '</span>'
+                    + (todos ? '<button type="button" class="btn btn-sm btn-outline-success" onclick="exListaTodoNormal(this)"'
+                        + (conOsteo ? ' data-osteo-tambien title="Todo normal en estas secciones y 0 en lo vacío del Osteomuscular"' : '')
+                        + '><i class="ri-check-double-line me-1"></i>Todo normal</button>' : '')
                     + '</div><div class="exapp-lista">' + filas.join('') + '</div>';
                 pane.querySelectorAll('.exapp-fila').forEach(exListaPintarFila);
                 if (detSec) {
@@ -4208,8 +4375,17 @@
                 exListaPintarFila(fila);
             };
 
-            window.exListaTodoNormal = function (btn) {
-                btn.closest('.tab-pane').querySelectorAll('.exlista-ok').forEach(function (b) { exListaNormal(b); });
+            window.exListaTodoNormal = async function (btn) {
+                var pane = btn.closest('.tab-pane');
+                pane.querySelectorAll('.exlista-ok').forEach(function (b) { exListaNormal(b); });
+                // 8-dic-2026 (usuario): en el grupo «Exploración física» tambien el Osteomuscular (FT-SO-05), que es grupo
+                // aparte y por eso quedaba vacio («en el prellenado no aparece ningún cero»). Solo celdas vacias.
+                if (!btn.hasAttribute('data-osteo-tambien')) { return; }
+                var acordeon = document.getElementById('examenAccordion');
+                var osteoPane = acordeon ? acordeon.querySelector('.tab-pane[data-seccion="Osteomuscular (FT-SO-05)"]') : null;
+                if (!osteoPane || exOcultoTipo(osteoPane)) { return; }
+                if (osteoPane.dataset.loaded !== 'true') { await cargarPaneExamen(osteoPane); }
+                osteoLlenarVacios(osteoPane.querySelector('[data-osteo-raiz]'));
             };
 
             // Captura dentro de un detalle abierto: solo se repinta su renglon (sin mover nada,
@@ -4757,6 +4933,59 @@
             // Detalle de una consulta (viewConsultaDetails) en el modal.
             window.verConsulta = function (btn) {
                 cargarDetalle('api/nss/expediente/detalle', btn.getAttribute('data-id-consulta'), 'Detalle de consulta');
+            };
+
+            // 8-dic-2026 (lamina 5 de SM): cerrar el pase de salida desde el detalle de la consulta.
+            // «Regresó» pide la hora de entrada; «No regresó» no. La observacion siempre es obligatoria.
+            window.paseCierreElegir = function () {
+                var r = document.querySelector('input[name="paseCierreAccion"]:checked');
+                var hora = document.getElementById('paseCierreHora');
+                if (!hora) { return; }
+                var regreso = r && r.value === 'REGRESO';
+                hora.disabled = !regreso;
+                if (regreso && !hora.value) {
+                    var d = new Date();
+                    hora.value = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+                }
+                if (!regreso) { hora.value = ''; }
+            };
+            window.paseCierreGuardar = async function (btn) {
+                var statusEl = document.getElementById('paseCierreStatus');
+                var r = document.querySelector('input[name="paseCierreAccion"]:checked');
+                var hora = document.getElementById('paseCierreHora');
+                var obs = document.getElementById('paseCierreObs');
+                var aviso = function (t) { if (statusEl) { statusEl.className = 'fs-sm text-danger'; statusEl.textContent = t; } };
+                if (!r) { aviso('Indica si el trabajador regresó o no regresó.'); return; }
+                if (r.value === 'REGRESO' && !hora.value) { aviso('Indica la hora de entrada.'); hora.focus(); return; }
+                if (!obs.value.trim()) { aviso('La observación es obligatoria.'); obs.focus(); return; }
+                var texto = r.value === 'REGRESO' ? 'Regresó a las ' + hora.value : 'No regresó';
+                if (!confirm('¿Cerrar el pase como «' + texto + '»? Ya no se podrá cambiar.')) { return; }
+                var body = new URLSearchParams();
+                body.append('nss', btn.getAttribute('data-nss') || '');
+                body.append('id', btn.getAttribute('data-id') || '');
+                body.append('accion', r.value);
+                body.append('entrada', r.value === 'REGRESO' ? hora.value : '');
+                body.append('observacion', obs.value.trim());
+                var csrf = form.querySelector('input[type="hidden"][name]');
+                if (csrf && csrf.name) { body.append(csrf.name, csrf.value); }
+                btn.disabled = true;
+                try {
+                    var response = await fetch(contextPath + 'api/nss/consulta/pase-salida/cerrar', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'text/plain' },
+                        body: body.toString()
+                    });
+                    var txt = await response.text();
+                    if (response.ok) {
+                        cargarDetalle('api/nss/expediente/detalle', btn.getAttribute('data-id'), 'Detalle de consulta');
+                        return;
+                    }
+                    aviso(txt || ('Error HTTP ' + response.status));
+                } catch (error) {
+                    aviso('Error de red al guardar.');
+                } finally {
+                    btn.disabled = false;
+                }
             };
 
             // Detalle de una incapacidad (viewIncapDetails) en el modal.

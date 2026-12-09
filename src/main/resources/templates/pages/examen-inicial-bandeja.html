@@ -10,7 +10,37 @@
     <style>
         /* 9-nov: acciones de la bandeja como iconos del mismo tamano, alineadas a la derecha */
         .bandeja-acciones { width: 1%; }
-        .bandeja-acciones .btn { width: 34px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+        /* 8-dic-2026 (usuario): iconos mas grandes; «Tomar» casi no se veia */
+        .bandeja-acciones .btn { width: 42px; height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 21px; }
+        /* 8-dic-2026: filtro de varias cuentas (desplegable con casillas y buscador) */
+        .cta-multi { position: relative; }
+        .cta-caja { text-align: left; min-height: 31px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cta-chip { display: inline-block; background: #e8f0fe; color: #1e40af; border-radius: 4px; padding: 0 6px; font-size: 12px; margin-right: 3px; }
+        .cta-menu { position: absolute; left: 0; top: calc(100% + 4px); width: 300px; max-width: 90vw; background: #fff; border: 1px solid #d1d5db;
+                    border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 8px; z-index: 1050; }
+        .cta-acciones { display: flex; justify-content: space-between; font-size: 12px; margin: 8px 2px 6px; }
+        .cta-lista { max-height: 280px; overflow-y: auto; border-top: 1px solid #f1f5f9; padding-top: 4px; }
+        .cta-op { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 4px; font-size: 13px; cursor: pointer; margin: 0; }
+        .cta-op:hover { background: #f8fafc; }
+        .cta-op.on { background: #f0f6ff; font-weight: 600; }
+        .cta-op input { width: 15px; height: 15px; margin: 0; }
+        .cta-vacio, .cta-pie { font-size: 12px; color: #6b7280; padding: 6px; }
+        .cta-pie { border-top: 1px solid #f1f5f9; margin-top: 6px; }
+        .bandeja-leyenda { font-size: 12.5px; color: #374151; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; }
+        .bandeja-leyenda .ico { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; border-radius: 4px; font-size: 15px; vertical-align: middle; margin-right: 4px; }
+        /* 8-dic-2026: «Llegó» (hora en que el candidato se presenta) */
+        .btn-llego-mini { margin-top: 3px; padding: 0 8px; font-size: 12px; font-weight: 600; line-height: 20px; border-radius: 4px; }
+        .llegada-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; font-weight: 600;
+                       color: #067647; background: #ecfdf3; border: 1px solid #abefc6; border-radius: 4px; padding: 0 6px; cursor: pointer; }
+        .llegada-tag:hover { background: #d1fadf; }
+        .llegada-nota { font-size: 11px; color: #b54708; }
+        .llegada-espera { font-size: 12px; color: #b54708; }
+        .llegada-tiempo { display: inline-block; margin-top: 3px; font-size: 12px; font-weight: 600; color: #175cd3;
+                          background: #eff8ff; border: 1px solid #b2ddff; border-radius: 4px; padding: 0 6px; }
+        .llegada-op { border: 1px solid #d0d5dd; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .llegada-op.on { border-color: #175cd3; background: #eff8ff; font-weight: 600; }
+        .llegada-op.rojo { color: #b42318; }
+        .llegada-op.rojo.on { border-color: #b42318; background: #fef3f2; }
         /* aviso discreto pero visible: ambar, letra chica, una linea */
         .bandeja-aviso { margin-top: 3px; font-size: 11.5px; line-height: 1.3; color: #92400e; background: #fffbeb;
                          border: 1px solid #fde68a; border-radius: 4px; padding: 2px 6px; display: inline-block; }
@@ -79,13 +109,29 @@
                 </div>
                 <!--/* 7-dic-2026 (SM): Cuenta = las que ya trae la solicitud (OCR, mismo getCuentas). No toca OCR ni la
                      base. El filtro por predio se quito (ver ExamenInicialBandejaController). */-->
-                <div class="col-6 col-md-2">
+                <!--/* 8-dic-2026 (usuario): varias cuentas a la vez. Desplegable propio con casillas (name="cuenta"
+                     repetido) y buscador; sin elegir ninguna = Todas. Se aplica con la lupa, como los demas filtros. */-->
+                <div class="col-12 col-md-3">
                     <label class="form-label fs-xs text-muted mb-1">Cuenta</label>
-                    <select class="form-select form-select-sm" name="cuenta" id="bandejaCuenta">
-                        <option value="" th:selected="${cuenta == ''}">Todas</option>
-                        <option th:each="c : ${cuentas}" th:value="${c}"
-                                th:selected="${cuenta == c}" th:text="${c}">Cuenta</option>
-                    </select>
+                    <div class="cta-multi" id="bandejaCuenta">
+                        <button type="button" class="form-select form-select-sm cta-caja" onclick="ctaAbrir(event);"
+                                aria-haspopup="listbox"><span class="cta-texto">Todas</span></button>
+                        <div class="cta-menu d-none">
+                            <input type="text" class="form-control form-control-sm cta-buscar" placeholder="Buscar cuenta…"
+                                   oninput="ctaFiltrar(this);" autocomplete="off">
+                            <div class="cta-acciones"><span class="cta-cuantas">0 elegidas</span>
+                                <a href="#" onclick="ctaQuitar(event);">Quitar todas</a></div>
+                            <div class="cta-lista">
+                                <label class="cta-op" th:each="c : ${cuentas}">
+                                    <input type="checkbox" name="cuenta" th:value="${c}" th:checked="${#lists.contains(cuenta, c)}"
+                                           onchange="ctaPintar();">
+                                    <span th:text="${c}">CUENTA</span>
+                                </label>
+                                <div class="cta-vacio d-none">Sin cuentas con ese texto.</div>
+                            </div>
+                            <div class="cta-pie">Al dar clic en buscar se aplica el filtro.</div>
+                        </div>
+                    </div>
                 </div>
                 <div class="col-12 col-md-1 d-flex gap-1">
                     <button type="submit" class="btn btn-sm btn-primary flex-fill"><i class="ri-search-line"></i></button>
@@ -97,10 +143,26 @@
 
     <div class="card card-one">
         <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <h6 class="card-title mb-0">Exámenes <span class="text-muted fw-normal fs-sm" th:text="'(' + ${#lists.size(solicitudes)} + ')'">(0)</span></h6>
+            <div class="d-flex align-items-center gap-2">
+                <h6 class="card-title mb-0">Exámenes <span class="text-muted fw-normal fs-sm" th:text="'(' + ${#lists.size(solicitudes)} + ')'">(0)</span></h6>
+                <!--/* 8-dic-2026 (SM): baja lo mismo que se ve, con los filtros puestos (ExamenInicialBandejaController.excel) */-->
+                <a class="btn btn-sm btn-outline-success" th:unless="${#lists.isEmpty(solicitudes)}"
+                   title="Descargar en Excel lo que se ve con los filtros actuales"
+                   th:href="@{/examen-inicial/bandeja/excel(estatus=${estatus},nss=${nss},origen=${origen},nombre=${nombre},desde=${desde},hasta=${hasta},cuenta=${cuenta})}">
+                    <i class="ri-file-excel-2-line me-1"></i>Descargar Excel</a>
+            </div>
             <span class="fs-xs text-muted">Primero pendientes, luego en captura y finalizados; dentro de cada grupo, lo más reciente arriba. Incluye los capturados directo desde Búsqueda NSS.</span>
         </div>
         <div class="card-body">
+            <!--/* 8-dic-2026 (usuario): explicar que abrir el examen lo asigna (caso Lucia 7-dic 19:20) */-->
+            <div class="bandeja-leyenda" th:unless="${#lists.isEmpty(solicitudes)}">
+                <div class="mb-1"><span class="ico bg-primary text-white"><i class="ri-stethoscope-line"></i></span>
+                    <b>Abrir examen:</b> si nadie lo atiende, al abrirlo <b>queda asignado a ti</b> con la fecha y hora de ese momento (columna «Atiende») y pasa a «En captura».</div>
+                <div><span class="ico bg-warning text-dark"><i class="ri-hand-coin-line"></i></span>
+                    <b>Tomar:</b> te pasa el examen aunque lo tenga otra persona. Queda en Auditoría.</div>
+                <div class="mt-1" th:if="${llegadaDisponible}"><span class="ico text-success border border-success"><i class="ri-check-line"></i></span>
+                    <b>Llegó (opcional):</b> guarda la hora en que se presentó. Queda en Auditoría.</div>
+            </div>
             <div class="text-muted fs-sm" th:if="${#lists.isEmpty(solicitudes)}">No hay exámenes con esos filtros.</div>
             <div class="table-responsive" th:unless="${#lists.isEmpty(solicitudes)}">
                 <table class="table table-sm table-hover align-middle mb-0">
@@ -111,14 +173,46 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr th:each="s : ${solicitudes}" th:attr="data-id=${s.id}, data-estatus=${s.estatus}">
+                        <tr th:each="s : ${solicitudes}" th:attr="data-id=${s.id}, data-estatus=${s.estatus}"
+                            th:with="conLlegada=${llegadaDisponible and s.id > 0},
+                                     ll=${(llegadaDisponible and s.id > 0) ? llegadas.get(s.id) : null}">
                             <td class="text-nowrap"><a th:href="@{/nss(nss=${s.nss})}" th:text="${s.nss}">nss</a></td>
-                            <td><span th:text="${#strings.isEmpty(s.nombreCompleto()) ? '—' : s.nombreCompleto()}">nombre</span><br>
-                                <span class="badge bg-light text-dark border" th:if="${s.origen == 'DIRECTO'}">Directo</span>
-                                <small class="text-muted" th:unless="${s.origen == 'DIRECTO'}" th:text="${s.referencia}">ref</small></td>
+                            <!--/* 8-dic-2026 noche (usuario, opcion a): la referencia OCR ya no se ve bajo el nombre
+                                 (solo se mostraba, ninguna funcion la usa); queda en el tooltip del nombre, en un hidden
+                                 por si hay que aclarar algo con OCR/RH, y en la columna «Referencia OCR» del Excel. */-->
+                            <td><span th:text="${#strings.isEmpty(s.nombreCompleto()) ? '—' : s.nombreCompleto()}"
+                                      th:title="${s.origen != 'DIRECTO' and !#strings.isEmpty(s.referencia)} ? 'Referencia OCR: ' + ${s.referencia} : null">nombre</span>
+                                <input type="hidden" class="bandeja-ref" th:if="${s.origen != 'DIRECTO'}" th:value="${s.referencia}">
+                                <th:block th:if="${s.origen == 'DIRECTO'}"><br><span class="badge bg-light text-dark border">Directo</span></th:block></td>
                             <td><span th:text="${s.puestoSolicitado}">puesto</span><br><small class="text-muted" th:text="${s.cuenta}">cuenta</small></td>
                             <td class="text-nowrap" th:text="${s.fechaCita == null} ? '—' : ${#temporals.format(s.fechaCita, 'dd/MM/yyyy')}">cita</td>
-                            <td class="text-nowrap" th:text="${s.createdAt == null} ? '' : ${#temporals.format(s.createdAt, 'dd/MM/yyyy HH:mm')}">recibido</td>
+                            <td class="text-nowrap">
+                                <span th:text="${s.createdAt == null} ? '' : ${#temporals.format(s.createdAt, 'dd/MM/yyyy HH:mm')}">recibido</span>
+                                <!--/* 8-dic-2026: llegada del candidato. La etiqueta abre la ventana para corregir o quitar */-->
+                                <th:block th:if="${conLlegada}">
+                                    <th:block th:if="${ll != null and ll.marcada()}"
+                                              th:with="mismoDia=${s.createdAt != null and #temporals.format(ll.llegadaAt, 'yyyyMMdd') == #temporals.format(s.createdAt, 'yyyyMMdd')}">
+                                        <br><span class="llegada-tag" role="button" title="Corregir la hora o quitarla"
+                                                  th:attr="data-id=${s.id}, data-nombre=${s.nombreCompleto()}, data-hora=${#temporals.format(ll.llegadaAt, 'yyyy-MM-dd')} + 'T' + ${#temporals.format(ll.llegadaAt, 'HH:mm')},
+                                                           data-por=${ll.por}, data-reg=${ll.registradaAt == null ? '' : #temporals.format(ll.registradaAt, 'dd/MM HH:mm')},
+                                                           data-finalizado=${s.estatus == 'FINALIZADO'} ? 'si' : null"
+                                                  onclick="llegadaCorregir(this);">
+                                            <span th:text="'Llegó ' + (${mismoDia} ? ${#temporals.format(ll.llegadaAt, 'HH:mm')} : ${#temporals.format(ll.llegadaAt, 'dd/MM HH:mm')})">Llegó 11:20</span>
+                                            <i class="ri-pencil-line"></i></span>
+                                        <div class="llegada-nota" th:if="${ll.corregida()}" th:text="'corregida (antes ' + ${#temporals.format(ll.antes, 'HH:mm')} + ')'">corregida</div>
+                                    </th:block>
+                                    <!--/* 8-dic-2026 noche (usuario, opcion a): el boton vive aqui y no en acciones; en
+                                         acciones amontonaba la fila y la tabla se salia de la pantalla. Al marcarlo,
+                                         en su lugar sale la etiqueta con la hora (bloque de arriba). */-->
+                                    <th:block th:if="${s.activa() and (ll == null or !ll.marcada())}">
+                                        <br><button type="button" class="btn btn-outline-success btn-llego-mini"
+                                                title="Opcional: márcalo cuando el candidato se presente en Servicio Médico (guarda la hora; queda en Auditoría)."
+                                                th:attr="data-id=${s.id}, data-nombre=${s.nombreCompleto()}" onclick="llegadaRegistrar(this);">
+                                            <i class="ri-check-line"></i> Llegó</button>
+                                        <div class="llegada-nota" th:if="${ll != null and ll.quitada()}">llegada quitada (marcada por error)</div>
+                                    </th:block>
+                                </th:block>
+                            </td>
                             <td>
                                 <span class="badge"
                                       th:classappend="${s.estatus == 'FINALIZADO'} ? 'bg-success' : (${s.estatus == 'CANCELADO'} ? 'bg-secondary' : (${s.estatus == 'EN_CAPTURA'} ? 'bg-info text-dark' : 'bg-warning text-dark'))"
@@ -130,6 +224,11 @@
                                 <th:block th:if="${s.atendidoPor != null}">
                                     <span th:text="${s.atendidoPor}" th:classappend="${s.atendidoPor == usuarioActual} ? 'fw-semibold text-primary' : ''">usuario</span>
                                     <div class="fs-xs text-muted" th:if="${s.atendidoAt != null}" th:text="${#temporals.format(s.atendidoAt, 'dd/MM HH:mm')}">hora</div>
+                                    <!--/* 8-dic-2026: tiempo desde la llegada marcada (sin llegada no se muestra: no se inventa) */-->
+                                    <th:block th:if="${ll != null and ll.marcada()}" th:with="min=${ll.minutosHasta(s.atendidoAt)}">
+                                        <span class="llegada-tiempo" th:if="${min != null}"
+                                              th:text="${min == 0} ? 'Atendido al llegar' : |Atendido ${min} min después de llegar|">7 min</span>
+                                    </th:block>
                                     <!--/* 9-nov: solicitud de OCR que tiene otro medico: solo el puede finalizarla (mismo aviso que el examen) */-->
                                     <div class="bandeja-aviso" th:if="${s.origen != 'DIRECTO' and s.activa() and s.atendidoPor != usuarioActual}">
                                         <i class="ri-lock-line"></i> Solo él la finaliza · usa «Tomar» para continuarla tú
@@ -142,9 +241,9 @@
                             <!--/* 9-nov: acciones como iconos (el boton con texto descuadraba la tabla). "Tomar" solo en
                                  solicitudes de OCR: un examen directo no tiene solicitud que reasignar. */-->
                             <td class="text-nowrap text-end bandeja-acciones">
-                                <a class="btn btn-sm btn-primary" th:if="${s.activa()}" title="Abrir examen" aria-label="Abrir examen"
+                                <a class="btn btn-sm btn-primary" th:if="${s.activa()}" title="Abrir examen. Si nadie lo atiende, queda asignado a ti a partir de este momento." aria-label="Abrir examen"
                                    th:href="@{/nss(nss=${s.nss},abrir='examen-inicial')}"><i class="ri-stethoscope-line"></i></a>
-                                <button type="button" class="btn btn-sm btn-outline-warning" title="Tomar: asignarme este examen" aria-label="Tomar"
+                                <button type="button" class="btn btn-sm btn-warning" title="Tomar: asignarme este examen aunque lo tenga otra persona (queda en Auditoría)." aria-label="Tomar"
                                         th:if="${s.origen != 'DIRECTO' and s.activa() and s.atendidoPor != null and s.atendidoPor != usuarioActual}"
                                         th:attr="data-id=${s.id}" onclick="bandejaTomar(this);"><i class="ri-hand-coin-line"></i></button>
                                 <a class="btn btn-sm btn-outline-secondary" th:if="${s.estatus == 'FINALIZADO'}" title="Documento: expediente para imprimir" aria-label="Documento"
@@ -157,10 +256,103 @@
             <div id="bandejaResult" class="fs-sm mt-2"></div>
         </div>
     </div>
+
+    <!--/* 8-dic-2026: ventana de «Llegó» (registrar) y de corregir / quitar. data-ahora = hora de la base al cargar */-->
+    <div class="modal fade" id="llegadaModal" tabindex="-1" aria-hidden="true" th:if="${llegadaDisponible}" th:attr="data-ahora=${ahoraBase}">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white py-2">
+                    <h6 class="modal-title text-white mb-0" id="llegadaTitulo">Registrar llegada</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="fs-sm text-muted mb-2 d-none" id="llegadaActual"></div>
+                    <!-- registrar -->
+                    <div id="llegadaModoRegistrar">
+                        <label class="llegada-op on" data-op="ahora"><input type="radio" name="llegadaOp" value="ahora" checked> Llegó ahora</label>
+                        <label class="llegada-op" data-op="otra"><input type="radio" name="llegadaOp" value="otra"> Llegó a otra hora:
+                            <input type="datetime-local" class="form-control form-control-sm w-auto" id="llegadaHoraReg"></label>
+                    </div>
+                    <!-- corregir -->
+                    <div id="llegadaModoCorregir" class="d-none">
+                        <label class="llegada-op on" data-op="cambiar"><input type="radio" name="llegadaOp2" value="cambiar" checked>
+                            <i class="ri-pencil-line"></i> Cambiar la hora a:
+                            <input type="datetime-local" class="form-control form-control-sm w-auto" id="llegadaHoraCorr"></label>
+                        <label class="llegada-op rojo" data-op="quitar" id="llegadaOpQuitar"><input type="radio" name="llegadaOp2" value="quitar">
+                            <i class="ri-close-line"></i> Quitar la llegada (se marcó por error: el candidato no ha llegado)</label>
+                        <div class="fs-xs text-muted mb-2 d-none" id="llegadaNoQuitar">El examen ya está finalizado: solo se puede corregir la hora.</div>
+                        <label class="form-label fs-sm fw-semibold mb-1" for="llegadaMotivo">Motivo <span class="text-danger fw-normal">(obligatorio)</span></label>
+                        <input type="text" class="form-control form-control-sm" id="llegadaMotivo" maxlength="300"
+                               placeholder="Ej. se marcó tarde; llegó a las 11:12 según la recepción">
+                    </div>
+                    <div class="fs-sm mt-2" id="llegadaError"></div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="llegadaGuardar" onclick="llegadaGuardar();">Registrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </th:block>
 
 <th:block id="pageScripts">
     <script>
+        // 8-dic-2026: filtro de varias cuentas. Las casillas son name="cuenta" del form: la lupa las manda repetidas.
+        (function () {
+            var raiz = document.getElementById('bandejaCuenta');
+            if (!raiz) { return; }
+            var menu = raiz.querySelector('.cta-menu');
+            window.ctaPintar = function () {
+                var elegidas = [];
+                raiz.querySelectorAll('.cta-op input').forEach(function (cb) {
+                    cb.closest('.cta-op').classList.toggle('on', cb.checked);
+                    if (cb.checked) { elegidas.push(cb.value); }
+                });
+                var texto = raiz.querySelector('.cta-texto');
+                texto.textContent = '';
+                if (elegidas.length === 0) {
+                    texto.textContent = 'Todas';
+                } else if (elegidas.length > 3) {
+                    texto.textContent = elegidas.length + ' cuentas';
+                } else {
+                    elegidas.forEach(function (c) {
+                        var s = document.createElement('span');
+                        s.className = 'cta-chip';
+                        s.textContent = c;
+                        texto.appendChild(s);
+                    });
+                }
+                raiz.querySelector('.cta-cuantas').textContent = elegidas.length + (elegidas.length === 1 ? ' elegida' : ' elegidas');
+            };
+            window.ctaAbrir = function (e) {
+                e.stopPropagation();
+                var abrir = menu.classList.contains('d-none');
+                menu.classList.toggle('d-none', !abrir);
+                if (abrir) { raiz.querySelector('.cta-buscar').focus(); }
+            };
+            window.ctaFiltrar = function (input) {
+                var q = input.value.trim().toUpperCase();
+                var visibles = 0;
+                raiz.querySelectorAll('.cta-op').forEach(function (op) {
+                    var ver = q === '' || op.textContent.toUpperCase().indexOf(q) >= 0;
+                    op.classList.toggle('d-none', !ver);
+                    if (ver) { visibles++; }
+                });
+                raiz.querySelector('.cta-vacio').classList.toggle('d-none', visibles > 0);
+            };
+            window.ctaQuitar = function (e) {
+                e.preventDefault();
+                raiz.querySelectorAll('.cta-op input').forEach(function (cb) { cb.checked = false; });
+                ctaPintar();
+            };
+            // clic fuera o Esc cierra; Enter en el buscador no manda el form (se aplica con la lupa)
+            document.addEventListener('click', function (e) { if (!raiz.contains(e.target)) { menu.classList.add('d-none'); } });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menu.classList.add('d-none'); } });
+            raiz.querySelector('.cta-buscar').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); } });
+            ctaPintar();
+        })();
+
         (function () {
             function csrf() {
                 var h = {};
@@ -185,6 +377,113 @@
                     out.className = 'fs-sm mt-2 text-danger';
                 } finally {
                     btn.disabled = false;
+                }
+            };
+
+            // 8-dic-2026: «Llegó». Registrar (ahora u otra hora) y corregir (cambiar hora o quitar, con motivo).
+            // «Ahora» no manda hora: la pone el servidor con la hora de la base (el Tomcat de prod puede estar en UTC).
+            var modalEl = document.getElementById('llegadaModal');
+            if (!modalEl) { return; }
+            var modal = null;
+            var actual = { id: null, modo: 'registrar' };
+            function $(id) { return document.getElementById(id); }
+            function marcarOps(grupo) {
+                grupo.querySelectorAll('.llegada-op').forEach(function (op) {
+                    op.classList.toggle('on', op.querySelector('input[type=radio]').checked);
+                });
+            }
+            modalEl.querySelectorAll('.llegada-op').forEach(function (op) {
+                op.addEventListener('click', function () {
+                    var r = op.querySelector('input[type=radio]');
+                    if (r.disabled) { return; }
+                    r.checked = true;
+                    marcarOps(op.parentElement);
+                });
+            });
+            // escribir la hora elige esa opcion
+            ['llegadaHoraReg', 'llegadaHoraCorr'].forEach(function (id) {
+                $(id).addEventListener('focus', function () {
+                    var op = this.closest('.llegada-op');
+                    op.querySelector('input[type=radio]').checked = true;
+                    marcarOps(op.parentElement);
+                });
+            });
+            function abrir(modo, el) {
+                actual = { id: el.dataset.id, modo: modo };
+                $('llegadaError').textContent = '';
+                var reg = modo === 'registrar';
+                $('llegadaModoRegistrar').classList.toggle('d-none', !reg);
+                $('llegadaModoCorregir').classList.toggle('d-none', reg);
+                $('llegadaTitulo').textContent = (reg ? 'Registrar llegada · ' : 'Corregir llegada · ') + (el.dataset.nombre || '');
+                $('llegadaGuardar').textContent = reg ? 'Registrar' : 'Guardar corrección';
+                var info = $('llegadaActual');
+                if (reg) {
+                    info.classList.add('d-none');
+                    modalEl.querySelector('input[name=llegadaOp][value=ahora]').checked = true;
+                    $('llegadaHoraReg').value = modalEl.dataset.ahora || '';
+                    marcarOps($('llegadaModoRegistrar'));
+                } else {
+                    info.classList.remove('d-none');
+                    info.textContent = 'Registrada: ' + el.dataset.hora.replace('T', ' ').substring(11)
+                        + (el.dataset.por ? ' por ' + el.dataset.por : '') + (el.dataset.reg ? ' a las ' + el.dataset.reg : '');
+                    $('llegadaHoraCorr').value = el.dataset.hora;
+                    $('llegadaMotivo').value = '';
+                    var fin = el.dataset.finalizado === 'si';
+                    $('llegadaOpQuitar').querySelector('input').disabled = fin;
+                    $('llegadaOpQuitar').classList.toggle('d-none', fin);
+                    $('llegadaNoQuitar').classList.toggle('d-none', !fin);
+                    modalEl.querySelector('input[name=llegadaOp2][value=cambiar]').checked = true;
+                    marcarOps($('llegadaModoCorregir'));
+                }
+                modal = modal || bootstrap.Modal.getOrCreateInstance(modalEl);
+                modal.show();
+            }
+            window.llegadaRegistrar = function (btn) { abrir('registrar', btn); };
+            window.llegadaCorregir = function (tag) { abrir('corregir', tag); };
+            window.llegadaGuardar = async function () {
+                var datos = new URLSearchParams();
+                if (actual.modo === 'registrar') {
+                    datos.set('accion', 'registrar');
+                    if (modalEl.querySelector('input[name=llegadaOp]:checked').value === 'otra') {
+                        if (!$('llegadaHoraReg').value) { $('llegadaError').textContent = 'Escribe la hora en que llegó.'; return; }
+                        datos.set('hora', $('llegadaHoraReg').value);
+                    }
+                } else {
+                    var op = modalEl.querySelector('input[name=llegadaOp2]:checked').value;
+                    datos.set('accion', op === 'quitar' ? 'quitar' : 'corregir');
+                    if (op !== 'quitar') {
+                        if (!$('llegadaHoraCorr').value) { $('llegadaError').textContent = 'Escribe la hora correcta.'; return; }
+                        datos.set('hora', $('llegadaHoraCorr').value);
+                    }
+                    if (!$('llegadaMotivo').value.trim()) {
+                        $('llegadaError').textContent = 'Escribe el motivo.';
+                        $('llegadaMotivo').focus();
+                        return;
+                    }
+                    datos.set('motivo', $('llegadaMotivo').value.trim());
+                }
+                var b = $('llegadaGuardar');
+                b.disabled = true;
+                $('llegadaError').className = 'fs-sm mt-2';
+                try {
+                    var h = csrf();
+                    h['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
+                    var r = await fetch(contextPath + 'api/examen-inicial/bandeja/' + actual.id + '/llegada',
+                        { method: 'POST', headers: h, body: datos.toString() });
+                    var t = await r.text();
+                    if (r.ok) {
+                        $('llegadaError').className = 'fs-sm mt-2 text-success';
+                        $('llegadaError').textContent = t;
+                        window.location.reload();
+                    } else {
+                        $('llegadaError').className = 'fs-sm mt-2 text-danger';
+                        $('llegadaError').textContent = t || ('No se pudo guardar (' + r.status + ').');
+                    }
+                } catch (err) {
+                    $('llegadaError').className = 'fs-sm mt-2 text-danger';
+                    $('llegadaError').textContent = 'Error de red.';
+                } finally {
+                    b.disabled = false;
                 }
             };
         })();

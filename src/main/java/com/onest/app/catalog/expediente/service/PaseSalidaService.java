@@ -88,6 +88,59 @@ public class PaseSalidaService {
         });
     }
 
+    public static final String CIERRE_REGRESO = "REGRESO";
+    public static final String CIERRE_NO_REGRESO = "NO_REGRESO";
+    private static final java.time.format.DateTimeFormatter FMT_CIERRE = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    /**
+     * 8-dic-2026 (lamina 5 de SM): cerrar el pase despues de la consulta. Con «Regresa: Si» el pase quedaba
+     * abierto para siempre y RH podia descontar el tiempo al trabajador. Se registra la hora de entrada (regreso)
+     * o «No regresó», mas una observacion obligatoria. Solo se cierra una vez: lo guardado no se reescribe
+     * (ENTRADA solo si estaba vacia), y quien y cuando quedan en el tag y en Auditoria.
+     * Devuelve null si se cerro; si no, el mensaje para el usuario.
+     */
+    public String cerrar(String nss, String rel, String accion, String entrada, String observacion) {
+        String r = limpio(rel);
+        if (!r.matches("[A-Za-z0-9]{8,64}")) {
+            return "Esta consulta no tiene datos de pase de salida para cerrar.";
+        }
+        Map<String, String> actual = leer(nss, r);
+        if (!limpio(actual.get("CIERRE")).isEmpty()) {
+            return "Este pase ya se cerró el " + limpio(actual.get("CIERRE_AT")) + ".";
+        }
+        String acc = limpio(accion).toUpperCase();
+        if (!CIERRE_REGRESO.equals(acc) && !CIERRE_NO_REGRESO.equals(acc)) {
+            return "Indica si el trabajador regresó o no regresó.";
+        }
+        String hora = limpio(entrada);
+        if (CIERRE_REGRESO.equals(acc) && !hora.matches("([01]\\d|2[0-3]):[0-5]\\d")) {
+            return "Indica la hora de entrada (HH:mm).";
+        }
+        String obs = limpio(observacion);
+        if (obs.isEmpty()) {
+            return "La observación es obligatoria al cerrar el pase.";
+        }
+        if (obs.length() > 500) {
+            obs = obs.substring(0, 500);
+        }
+        String usuario = usuarioActual();
+        String prefijo = "FTSO02." + r + ".";
+        // la hora del portal en prod puede venir en UTC; el cierre se anota en hora de Mexico
+        String ahora = java.time.LocalDateTime.now(java.time.ZoneId.of("America/Mexico_City")).format(FMT_CIERRE);
+        if (CIERRE_REGRESO.equals(acc) && limpio(actual.get("ENTRADA")).isEmpty()) {
+            tags.upsert(nss, prefijo + "ENTRADA", hora, GRUPO, usuario);
+        }
+        if (CIERRE_REGRESO.equals(acc)) {
+            tags.upsert(nss, prefijo + "CIERRE_ENTRADA", hora, GRUPO, usuario);
+        }
+        tags.upsert(nss, prefijo + "CIERRE_OBS", obs, GRUPO, usuario);
+        tags.upsert(nss, prefijo + "CIERRE_POR", usuario, GRUPO, usuario);
+        tags.upsert(nss, prefijo + "CIERRE_AT", ahora, GRUPO, usuario);
+        // al final: CIERRE es la marca de «cerrado»; si algo de arriba falla, el pase sigue abierto
+        tags.upsert(nss, prefijo + "CIERRE", acc, GRUPO, usuario);
+        return null;
+    }
+
     /** Campos del pase (sin el prefijo); vacio si la consulta no tiene pase capturado. */
     public Map<String, String> leer(String nss, String rel) {
         Map<String, String> r = new LinkedHashMap<>();

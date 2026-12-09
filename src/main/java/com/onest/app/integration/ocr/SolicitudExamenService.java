@@ -6,6 +6,7 @@ import com.onest.app.catalog.exameninicial.service.ExamenInicialService;
 import com.onest.app.notification.NotificacionService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -214,6 +215,99 @@ public class SolicitudExamenService {
     public void tomar(long id, String usuario, HttpServletRequest request) {
         repo.reasignar(id, usuario);
         auditar("update", "Solicitud examen inicial", String.valueOf(id), "tomar examen", request);
+    }
+
+    // ---- Llegada del candidato (8-dic-2026) ------------------------------------------------------------------
+
+    private static final java.time.format.DateTimeFormatter HORA_AUD = java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm");
+
+    /** Llegadas de las solicitudes de la bandeja. null si las columnas aun no existen (falta el .sql). */
+    public java.util.Map<Long, Llegada> llegadas(java.util.Collection<Long> ids) {
+        try {
+            return repo.llegadas(ids);
+        } catch (org.springframework.dao.DataAccessException ex) {
+            log.debug("[ocr] sin columnas LLEGADA_* (docs/script-prod/solicitud-llegada-8dic.sql): {}", ex.getMessage());
+            return null;
+        }
+    }
+
+    /** Hora actual de la base (Mexico), para prellenar «otra hora» en la pantalla. */
+    public LocalDateTime ahoraBase() {
+        return repo.ahoraBase();
+    }
+
+    /**
+     * Registra, corrige o quita la llegada. hora null = ahora (hora de la base). Corregir y quitar piden motivo.
+     * Reglas: la hora no puede ser antes de que llegara la solicitud ni despues de ahora; quitar solo sin finalizar.
+     * Devuelve el texto para la pantalla; IllegalArgumentException con el motivo si no se puede.
+     */
+    public String llegada(long id, String accion, LocalDateTime hora, String motivo, String usuario, HttpServletRequest request) {
+        SolicitudExamen s = repo.porId(id).orElseThrow(() -> new IllegalArgumentException("La solicitud ya no existe."));
+        Llegada actual = repo.llegada(id).orElse(null);
+        String mot = limpio(motivo);
+        if (mot.length() > 300) {
+            mot = mot.substring(0, 300);
+        }
+        LocalDateTime ahora = repo.ahoraBase();
+        String acc = limpio(accion);
+        if (!"quitar".equals(acc)) {
+            if (hora == null) {
+                hora = ahora;
+            }
+            hora = hora.withSecond(0).withNano(0);
+            LocalDateTime recibida = s.createdAt() == null ? null : s.createdAt().withSecond(0).withNano(0);
+            if (recibida != null && hora.isBefore(recibida)) {
+                throw new IllegalArgumentException("La hora no puede ser antes de que llegara la solicitud ("
+                        + s.createdAt().format(HORA_AUD) + ").");
+            }
+            if (hora.isAfter(ahora.plusMinutes(1))) {
+                throw new IllegalArgumentException("La hora no puede ser después de la hora actual (" + ahora.format(HORA_AUD) + ").");
+            }
+        }
+        switch (acc) {
+            case "registrar" -> {
+                if (!s.activa()) {
+                    throw new IllegalArgumentException("Solo se registra la llegada de exámenes pendientes o en captura.");
+                }
+                if (repo.registrarLlegada(id, hora, usuario) == 0) {
+                    throw new IllegalArgumentException("Ya tenía la llegada registrada; recarga la bandeja.");
+                }
+                auditar("update", "Solicitud examen inicial", String.valueOf(id), "registrar llegada " + hora.format(HORA_AUD), request);
+                return "Llegada registrada: " + hora.format(HORA_AUD) + ".";
+            }
+            case "corregir" -> {
+                if (actual == null || !actual.marcada()) {
+                    throw new IllegalArgumentException("No tiene llegada registrada que corregir.");
+                }
+                if (mot.isEmpty()) {
+                    throw new IllegalArgumentException("Escribe el motivo de la corrección.");
+                }
+                if (hora.equals(actual.llegadaAt().withSecond(0).withNano(0))) {
+                    throw new IllegalArgumentException("Es la misma hora que ya tiene.");
+                }
+                if (repo.corregirLlegada(id, hora, usuario) == 0) {
+                    throw new IllegalArgumentException("No se pudo corregir (la solicitud cambió); recarga la bandeja.");
+                }
+                auditar("update", "Solicitud examen inicial", String.valueOf(id), "corregir llegada "
+                        + actual.llegadaAt().format(HORA_AUD) + " -> " + hora.format(HORA_AUD) + " motivo=" + mot, request);
+                return "Llegada corregida: " + hora.format(HORA_AUD) + ".";
+            }
+            case "quitar" -> {
+                if (actual == null || !actual.marcada()) {
+                    throw new IllegalArgumentException("No tiene llegada registrada que quitar.");
+                }
+                if (mot.isEmpty()) {
+                    throw new IllegalArgumentException("Escribe el motivo para quitar la llegada.");
+                }
+                if (repo.quitarLlegada(id, usuario) == 0) {
+                    throw new IllegalArgumentException("Solo se quita la llegada de exámenes sin finalizar.");
+                }
+                auditar("update", "Solicitud examen inicial", String.valueOf(id), "quitar llegada "
+                        + actual.llegadaAt().format(HORA_AUD) + " motivo=" + mot, request);
+                return "Llegada quitada.";
+            }
+            default -> throw new IllegalArgumentException("Acción no válida.");
+        }
     }
 
     /** Bandeja de examenes iniciales con filtros. */

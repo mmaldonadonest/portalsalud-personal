@@ -59,6 +59,12 @@
                     <span th:if="${baja != null}" class="badge bg-danger ms-auto" style="white-space: nowrap; font-size: .85rem;"
                           th:title="${#strings.isEmpty(baja.tipo) ? 'Dado de baja en el biométrico' : 'Dado de baja en el biométrico (clave SAP ' + baja.tipo + ')'}"
                           th:text="${#strings.isEmpty(baja.texto()) ? 'Baja' : 'Baja · ' + baja.texto()}">Baja</span>
+                    <!--/* 8-dic-2026 (usuario): baja en el biometrico + examen inicial posterior a su ingreso = reingreso.
+                         Solo el estatus nuevo; la baja anterior queda en el title. Se quita sola al darlo de alta. */-->
+                    <span th:if="${reingreso != null}" class="badge ms-auto" style="white-space: nowrap; font-size: .85rem;"
+                          th:classappend="${reingreso.apto()} ? 'bg-success' : 'bg-warning text-dark'"
+                          title="Tiene una baja anterior en el biométrico y un examen inicial posterior a su ingreso: está reingresando. Este aviso se quita al darlo de alta otra vez."
+                          th:text="${reingreso.texto()}">Reingreso</span>
                     <span th:if="${result.candidatoOcr}" class="badge bg-warning text-dark ms-auto" style="white-space: nowrap;"
                           title="Esta persona todavía no está en el biométrico; los datos vienen de la solicitud de OCR">
                         <i class="ri-user-add-line me-1"></i>Candidato (solicitud OCR)

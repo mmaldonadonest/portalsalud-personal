@@ -63,7 +63,15 @@ public final class AyudasFormato {
      */
     public static final java.util.Set<String> NORMAL_NO_EMNI = java.util.Set.of(
             "SERV_MED_BOCA.LESIONES", "SERV_MED_CUELLO.DEFORMACIONES_OBS",
-            "SERV_MED_ABDOMEN.VISCEROMEGALIAS", "SERV_MED_ABDOMEN.HERNIAS", "SERV_MED_ABDOMEN.DOLOR");
+            "SERV_MED_ABDOMEN.VISCEROMEGALIAS", "SERV_MED_ABDOMEN.HERNIAS", "SERV_MED_ABDOMEN.DOLOR",
+            // 8-dic-2026 (usuario, imagen aprobada): en Piel lo normal es No en Pigmentacion y Cicatrices (Lunares sigue Si)
+            "SERV_MED_PIEL.PIGMENTACION", "SERV_MED_PIEL.CICATRICES_QUIRUR");
+
+    /**
+     * EMNI, 8-dic-2026 (usuario, opcion a): texto normal que se uso antes y que, al reabrir, se lee como normal y se
+     * muestra con el texto vigente. Pigmentacion escribia «1» (25-nov a 8-dic); ahora escribe «NEGADOS».
+     */
+    public static final Map<String, String> NORMAL_EMNI_ANTERIOR = Map.of("SERV_MED_PIEL.PIGMENTACION", "1");
 
     /** true si algun campo de la lista tiene ayuda. */
     public static boolean alguno(List<com.onest.app.catalog.examen.dto.ExamItem> items) {
@@ -120,8 +128,9 @@ public final class AyudasFormato {
         m.put("SERV_MED_EXTREMIDADES.IVP", Ayuda.texto("NO DETECTADAS / NEGADAS"));
         m.put("SERV_MED_EXTREMIDADES.EDEMA", Ayuda.texto("NO DETECTADAS / NEGADAS"));
         m.put("SERV_MED_PIEL.LUNARES", Ayuda.texto(sdpa));
-        // 25-nov-2026 (decision del usuario: «respetemos la imagen» del Word de SM, punto 23): «1»
-        m.put("SERV_MED_PIEL.PIGMENTACION", Ayuda.texto("1"));
+        // 25-nov-2026 (decision del usuario: «respetemos la imagen» del Word de SM, punto 23): «1».
+        // 8-dic-2026 (usuario): «NEGADOS», con lo normal en No (NORMAL_NO_EMNI); el «1» viejo: NORMAL_EMNI_ANTERIOR
+        m.put("SERV_MED_PIEL.PIGMENTACION", Ayuda.texto("NEGADOS"));
         m.put("SERV_MED_PIEL.CICATRICES_QUIRUR", Ayuda.texto("AUSENTES"));
         m.put("SERV_MED_BOCA.LESIONES", Ayuda.texto("AUSENTES / NO DETECTADAS"));
         m.put("SERV_MED_BOCA.ENCIAS", Ayuda.texto(sdpa));

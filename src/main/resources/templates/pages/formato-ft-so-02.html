@@ -63,6 +63,12 @@
     <div class="campo" style="margin-top: 12px;"><span class="lbl">Observaciones:</span>
         <span style="font-style: italic;">(El trabajador deberá comprobar al día siguiente el uso de este pase)</span></div>
     <div class="caja" th:text="${pase['OBSERVACIONES']}"></div>
+    <!-- 8-dic-2026 (lamina 5 de SM): cierre del pase registrado en el portal despues de la consulta -->
+    <div class="campo" style="margin-top: 6px;" th:if="${pase['CIERRE'] != null and !#strings.isEmpty(pase['CIERRE'])}">
+        <span class="lbl">Cierre del pase:</span>
+        <span class="val" th:text="(${pase['CIERRE'] == 'REGRESO'} ? 'Regresó a las ' + ${pase['CIERRE_ENTRADA']} + ' HR' : 'No regresó')
+                                   + ' · ' + ${pase['CIERRE_OBS']} + ' (registrado el ' + ${pase['CIERRE_AT']} + ')'"></span>
+    </div>
 
     <div class="firmas tres">
         <div th:replace="~{fragments/formato-impreso :: firmaVacia('Firma Responsable de la cuenta', '')}"></div>

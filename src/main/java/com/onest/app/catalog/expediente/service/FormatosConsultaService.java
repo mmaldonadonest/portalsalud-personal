@@ -52,6 +52,11 @@ public class FormatosConsultaService {
         if ("SI".equals(form.getMedGenerar()) && medicamentos(form).isEmpty()) {
             return "En el pase de medicamento anota al menos un medicamento.";
         }
+        // 8-dic-2026 (usuario): gramaje, duracion y frecuencia obligatorios en cada medicamento anotado
+        if ("SI".equals(form.getMedGenerar()) && medicamentos(form).stream()
+                .anyMatch(m -> m.gramaje().isEmpty() || m.duracion().isEmpty() || m.frecuencia().isEmpty())) {
+            return "En el pase de medicamento anota gramaje, duración y frecuencia de cada medicamento.";
+        }
         if (esPruebas(form.getTipoConsulta()) && limpio(form.getPruebaAnticuerpos()).isEmpty()) {
             return "En pruebas especiales indica la prueba (anticuerpos contra...).";
         }

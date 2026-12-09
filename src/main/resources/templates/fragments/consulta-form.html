@@ -20,61 +20,73 @@
 
                 <div class="col-md-6">
                     <label class="form-label" for="tipoConsulta">Tipo de consulta</label>
-                    <select class="form-select" name="tipoConsulta" id="tipoConsulta" onchange="togglePaseSalida(); toggleFormatosConsulta();">
-                        <option value="enfermedad_general">Enfermedad General</option>
-                        <option value="incidente_accidente">Incidente/Accidente</option>
-                        <option value="pase_salida">Pase de Salida</option>
-                        <!-- FT-SO-38 (SM 9-nov-2026): otra opcion de la consulta, despues del pase; no depende de el -->
-                        <option value="fisioterapia">Fisioterapia</option>
+                    <select class="form-select" name="tipoConsulta" id="tipoConsulta" onchange="togglePaseSalida(); toggleFormatosConsulta(); osteoObligatorio();">
+                        <!-- 8-dic-2026 (laminas CONSULTAS de SM): la lista son los ramos del Excel de SM. Se cambia
+                             solo el TEXTO; el valor guardado sigue igual para que las consultas viejas, los tableros
+                             y lo que depende del tipo (pase de salida, fisioterapia) cuenten igual.
+                             Incidente/Accidente = RT (riesgo de trabajo). SEG SALUD es nuevo.
+                             Quitados: Cronico Degenerativo, Campana, Entrega de Incapacidad, Otros y ST7 (este
+                             duplicaba Incidente/Accidente; para pasar los viejos:
+                             docs/script-prod/consulta-st7-a-incidente-accidente.sql). Sus consultas viejas conservan
+                             su etiqueta en expediente-consultas.html.
+                             Pruebas Especiales se queda por ahora: de ese tipo depende el FT-SO-23. -->
+                        <option value="enfermedad_general">ENF GRAL</option>
+                        <option value="seg_salud">SEG SALUD</option>
+                        <option value="pase_salida">PASE MÉDICO</option>
+                        <!-- FT-SO-38 (SM 9-nov-2026): no depende del pase -->
+                        <option value="fisioterapia">FISIOTERAPIA</option>
+                        <option value="incidente_accidente">RT (riesgo de trabajo)</option>
                         <!-- FT-SO-23 (respuesta de SM 20-oct-2026): pruebas especiales como tipo de consulta -->
-                        <option value="pruebas_especiales">Pruebas Especiales</option>
-                        <option value="cronico_degenerativo">Crónico Degenerativo</option>
-                        <option value="campana">Campaña</option>
-                        <option value="entrega_incapacidad">Entrega de Incapacidad</option>
-                        <option value="st7">ST7</option>
-                        <option value="otros_consulta">Otros</option>
+                        <option value="pruebas_especiales">PRUEBAS ESPECIALES</option>
                     </select>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="areaAccidente">Área accidente</label>
                     <select class="form-select" name="areaAccidente" id="areaAccidente">
+                        <!-- 8-dic-2026 (lamina 1 de SM): quitados Acceso, Picking, Surtido, Paletizadoras, Preparado y
+                             Estacionamiento; se agrega N/A. Lo que la lamina no mostraba se queda. -->
                         <option value="oficinas">Oficinas</option>
                         <option value="patio_maniobras">Patio de Maniobras</option>
-                        <option value="acceso">Acceso</option>
                         <option value="filtro">Filtro</option>
                         <option value="rampas">Rampas</option>
-                        <option value="picking">Picking</option>
-                        <option value="surtido">Surtido</option>
-                        <option value="paletizadoras">Paletizadoras</option>
-                        <option value="preparado">Preparado</option>
                         <option value="comedor">Comedor</option>
-                        <option value="estacionamiento">Estacionamiento</option>
                         <option value="via_publica">Via Publica</option>
                         <option value="trayecto_empresa">Trayecto a Empresa</option>
                         <option value="trayecto_domicilio">Trayecto a Domicilio</option>
                         <option value="comision">En Comisión</option>
                         <option value="trabajos_especiales">En Trabajos Especiales</option>
                         <option value="otros_accidente">Otros</option>
+                        <option value="n_a">N/A</option>
                     </select>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" for="areaAnatomica">Área anatómica</label>
-                    <select class="form-select" name="areaAnatomica" id="areaAnatomica">
-                        <option value="cabeza">Cabeza</option>
-                        <option value="cuello">Cuello</option>
-                        <option value="torax">Tórax</option>
-                        <option value="abdomen">Abdomen</option>
-                        <option value="pelvis">Pelvis</option>
-                        <option value="extremidad_superior_derecha">Extremidad Superior Derecha</option>
-                        <option value="extremidad_superior_izquierda">Extremidad Superior Izquierda</option>
-                        <option value="extremidad_inferior_derecha">Extremidad Inferior Derecha</option>
-                        <option value="extremidad_inferior_izquierda">Extremidad Inferior Izquierda</option>
-                        <option value="dos_o_mas_segmentos">Dos o más Segmentos Corporales</option>
+                    <!-- 8-dic-2026 (lamina 2 de SM): antes «Área anatómica» (Cabeza, Cuello...). Ahora es el detalle
+                         osteomuscular de la causa, catalogo LESION_ME del Excel de SM tal como lo trae la lamina
+                         (sin Amputacion, con N/A). Mismo campo del WS (AREA_ANATOMICA). Obligatorio solo con tipo
+                         Fisioterapia o causa osteomuscular (osteoObligatorio en nss-search.html). -->
+                    <label class="form-label" for="areaAnatomica">Osteomuscular <span class="text-danger" id="areaAnatomicaReq" style="display:none">*</span></label>
+                    <select class="form-select" name="areaAnatomica" id="areaAnatomica" onchange="this.classList.remove('is-invalid');">
+                        <option value="">Seleccionar...</option>
+                        <option>ALGIA / MIALGIA / CONTUSION MT</option>
+                        <option>ALGIA / MIALGIA / CONTUSION MP</option>
+                        <option>CERVICALGIA / DORSALGIA / LUMBALGIA</option>
+                        <option>CONTUSION/TRAUMA CABEZA</option>
+                        <option>CONTUSION/TRAUMA TRONCO</option>
+                        <option>ESGUINCE MT</option>
+                        <option>ESGUINCE MP</option>
+                        <option>FX MT</option>
+                        <option>FX MP</option>
+                        <option>FX OTRO</option>
+                        <option>LUXACION MT</option>
+                        <option>LUXACION MP</option>
+                        <option>N/A</option>
+                        <option>POLICONTUNDIDO</option>
                     </select>
+                    <div class="form-text">Se anota si es atención por fisioterapia u osteomuscular.</div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="causaSelect">Causa</label>
-                    <select class="form-select" id="causaSelect" onchange="onCausaConsultaChange(this);">
+                    <select class="form-select" id="causaSelect" onchange="onCausaConsultaChange(this); osteoObligatorio();">
                         <option value="">Seleccionar...</option>
                         <option th:each="c : ${causas}" th:value="${c.nombre}" th:text="${c.nombre}">Causa</option>
                     </select>
@@ -82,41 +94,43 @@
                            placeholder="Describe la causa..." style="display:none;">
                 </div>
 
+                <!-- 8-dic-2026 (lamina 3 de SM): signos vitales y motivo obligatorios en todos los tipos de consulta
+                     (data-consulta-req; el servidor lo vuelve a revisar en ExpedienteController.errorObligatoriosConsulta) -->
                 <div class="col-md-4">
-                    <label class="form-label" for="peso">Peso (Kg)</label>
-                    <input type="number" step="0.01" class="form-control" name="peso" id="peso"
+                    <label class="form-label" for="peso">Peso (Kg) <span class="text-danger">*</span></label>
+                    <input type="number" step="0.01" class="form-control" name="peso" id="peso" data-consulta-req="1"
                            placeholder="Peso" oninput="calcImc();">
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label" for="talla">Talla (m)</label>
-                    <input type="number" step="0.01" class="form-control" name="talla" id="talla"
+                    <label class="form-label" for="talla">Talla (m) <span class="text-danger">*</span></label>
+                    <input type="number" step="0.01" class="form-control" name="talla" id="talla" data-consulta-req="1"
                            placeholder="Talla" oninput="calcImc();">
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label" for="imc">IMC</label>
-                    <input type="number" step="0.01" class="form-control" name="imc" id="imc" placeholder="IMC">
+                    <label class="form-label" for="imc">IMC <span class="text-danger">*</span></label>
+                    <input type="number" step="0.01" class="form-control" name="imc" id="imc" data-consulta-req="1" placeholder="IMC">
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label" for="fc">FC</label>
-                    <input type="number" class="form-control" name="fc" id="fc" placeholder="FC">
+                    <label class="form-label" for="fc">FC <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control" name="fc" id="fc" data-consulta-req="1" placeholder="FC">
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label" for="fr">FR</label>
-                    <input type="number" class="form-control" name="fr" id="fr" placeholder="FR">
+                    <label class="form-label" for="fr">FR <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control" name="fr" id="fr" data-consulta-req="1" placeholder="FR">
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label" for="ta">TA</label>
-                    <input type="text" class="form-control" name="ta" id="ta" placeholder="TA">
+                    <label class="form-label" for="ta">TA <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="ta" id="ta" data-consulta-req="1" placeholder="TA">
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label" for="temperatura">Temperatura</label>
-                    <input type="number" step="0.1" class="form-control" name="temperatura" id="temperatura" placeholder="Temp.">
+                    <label class="form-label" for="temperatura">Temperatura <span class="text-danger">*</span></label>
+                    <input type="number" step="0.1" class="form-control" name="temperatura" id="temperatura" data-consulta-req="1" placeholder="Temp.">
                 </div>
 
                 <div class="col-12">
-                    <label class="form-label" for="motivo">Motivo de consulta</label>
-                    <textarea class="form-control" name="motivo" id="motivo" rows="2"></textarea>
+                    <label class="form-label" for="motivo">Motivo de consulta <span class="text-danger">*</span></label>
+                    <textarea class="form-control" name="motivo" id="motivo" data-consulta-req="1" rows="2"></textarea>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="exploracion">Exploración física</label>
@@ -257,10 +271,17 @@
                             <!-- Varios medicamentos por pase (respuesta de SM 20-oct-2026): un renglon por medicamento -->
                             <div class="col-12">
                                 <div class="pase-grupo">
-                                    <div class="pase-grupo-tit">Medicamentos</div>
+                                    <div class="pase-grupo-tit">Medicamentos <span class="text-muted fw-normal" style="text-transform: none;">(todos los campos son obligatorios)</span></div>
+                                    <!-- 8-dic-2026 (lamina 4 de SM): al abrir el pase, cada renglon del Tratamiento pasa como
+                                         medicamento para no capturarlo dos veces; gramaje, duracion y frecuencia los
+                                         completa el medico (obligatorios, decision del usuario). -->
                                     <div id="medFilas"></div>
                                     <button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="medAgregarFila();">
                                         <i class="ri-add-line me-1"></i>Agregar otro medicamento
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary mt-2 ms-1" onclick="medDesdeTratamiento(true);"
+                                            title="Vuelve a copiar los renglones del Tratamiento como medicamentos">
+                                        <i class="ri-file-copy-line me-1"></i>Tomar del tratamiento
                                     </button>
                                 </div>
                             </div>

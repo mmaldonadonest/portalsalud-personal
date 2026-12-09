@@ -40,8 +40,117 @@ public class ExamenInicialBandejaController {
                           @RequestParam(name = "desde", required = false) String desde,
                           @RequestParam(name = "hasta", required = false) String hasta,
                           @RequestParam(name = "origen", required = false) String origen,
-                          @RequestParam(name = "cuenta", required = false) String cuenta,
+                          @RequestParam(name = "cuenta", required = false) List<String> cuenta,
                           Model model) {
+        Armado a = armar(estatus, nss, nombre, desde, hasta, origen, cuenta);
+        List<SolicitudExamen> lista = a.lista();
+        long pendientes = lista.stream().filter(s -> SolicitudExamen.PENDIENTE.equals(s.estatus())).count();
+        long enCaptura = lista.stream().filter(s -> SolicitudExamen.EN_CAPTURA.equals(s.estatus())).count();
+        model.addAttribute("solicitudes", lista);
+        model.addAttribute("pendientes", pendientes);
+        model.addAttribute("enCaptura", enCaptura);
+        model.addAttribute("disponible", a.disponible());
+        model.addAttribute("estatus", estatus == null ? "" : estatus);
+        model.addAttribute("nss", nss == null ? "" : nss);
+        model.addAttribute("nombre", nombre == null ? "" : nombre);
+        model.addAttribute("desde", desde == null ? "" : desde);
+        model.addAttribute("hasta", hasta == null ? "" : hasta);
+        model.addAttribute("origen", a.origen());
+        model.addAttribute("cuenta", a.cuenta());
+        model.addAttribute("cuentas", a.cuentas());
+        model.addAttribute("usuarioActual", usuarioActual());
+        // 8-dic-2026: llegada del candidato. null = faltan las columnas (solicitud-llegada-8dic.sql): sin boton «Llegó»
+        java.util.Map<Long, com.onest.app.integration.ocr.Llegada> llegadas = solicitudes.llegadas(idsOcr(lista));
+        model.addAttribute("llegadaDisponible", llegadas != null);
+        model.addAttribute("llegadas", llegadas == null ? java.util.Map.of() : llegadas);
+        if (llegadas != null) {
+            try {
+                model.addAttribute("ahoraBase", solicitudes.ahoraBase()
+                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")));
+            } catch (org.springframework.dao.DataAccessException ex) {
+                model.addAttribute("ahoraBase", "");
+            }
+        }
+        return "pages/examen-inicial-bandeja";
+    }
+
+    /** Ids de las solicitudes de OCR (los examenes directos llevan id negativo y no tienen llegada). */
+    private static List<Long> idsOcr(List<SolicitudExamen> lista) {
+        return lista.stream().map(SolicitudExamen::id).filter(id -> id > 0).toList();
+    }
+
+    /**
+     * 8-dic-2026 (usuario): «Llegó». accion = registrar | corregir | quitar; hora = yyyy-MM-ddTHH:mm (vacia = ahora);
+     * corregir y quitar llevan motivo. Mismo prefijo que «Tomar», con el mismo permiso (ClinicalAccessFilter).
+     */
+    @PostMapping(path = "/api/examen-inicial/bandeja/{id}/llegada", produces = "text/plain;charset=UTF-8")
+    public org.springframework.http.ResponseEntity<String> llegada(@org.springframework.web.bind.annotation.PathVariable long id,
+                          @RequestParam(name = "accion") String accion,
+                          @RequestParam(name = "hora", required = false) String hora,
+                          @RequestParam(name = "motivo", required = false) String motivo,
+                          HttpServletRequest request) {
+        // el texto va en el cuerpo tal cual: la pantalla lo muestra (el error estandar de Spring no trae el mensaje)
+        java.time.LocalDateTime h = null;
+        if (hora != null && !hora.isBlank()) {
+            try {
+                h = java.time.LocalDateTime.parse(hora.trim());
+            } catch (java.time.format.DateTimeParseException ex) {
+                return org.springframework.http.ResponseEntity.badRequest().body("Hora inválida.");
+            }
+        }
+        try {
+            return org.springframework.http.ResponseEntity.ok(solicitudes.llegada(id, accion, h, motivo, usuarioActual(), request));
+        } catch (IllegalArgumentException ex) {
+            return org.springframework.http.ResponseEntity.badRequest().body(ex.getMessage());
+        } catch (org.springframework.dao.DataAccessException ex) {
+            return org.springframework.http.ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("No se pudo guardar la llegada. Avisa a sistemas (falta aplicar solicitud-llegada-8dic.sql en la base).");
+        }
+    }
+
+    /**
+     * 8-dic-2026 (SM): «cuántos no se hicieron». Descarga en Excel lo mismo que muestra la bandeja con los filtros
+     * que tenga puestos (arma la lista con el mismo metodo, asi la pantalla y el archivo nunca difieren). La ruta
+     * cae bajo /examen-inicial/bandeja, asi que ClinicalAccessFilter le aplica el mismo permiso que a la bandeja.
+     * Sin CURP, RFC, domicilio ni telefono: solo lo que ya se ve en pantalla mas fechas de seguimiento.
+     */
+    @GetMapping("/examen-inicial/bandeja/excel")
+    @com.onest.app.audit.web.Auditado(modulo = "Examenes", accion = "export", entidad = "Bandeja de examenes iniciales (Excel)")
+    public org.springframework.http.ResponseEntity<byte[]> excel(
+            @RequestParam(name = "estatus", required = false) String estatus,
+            @RequestParam(name = "nss", required = false) String nss,
+            @RequestParam(name = "nombre", required = false) String nombre,
+            @RequestParam(name = "desde", required = false) String desde,
+            @RequestParam(name = "hasta", required = false) String hasta,
+            @RequestParam(name = "origen", required = false) String origen,
+            @RequestParam(name = "cuenta", required = false) List<String> cuenta) {
+        Armado a = armar(estatus, nss, nombre, desde, hasta, origen, cuenta);
+        String filtros = "Estatus: " + vacio(estatus, "Todos") + " · NSS: " + vacio(nss, "—") + " · Origen: "
+                + vacio(origen, "Todos") + " · Nombre: " + vacio(nombre, "—") + " · Desde: " + vacio(desde, "—")
+                + " · Hasta: " + vacio(hasta, "—") + " · Cuenta: "
+                + (a.cuenta().isEmpty() ? "Todas" : String.join(", ", a.cuenta()));
+        // 8-dic-2026: llegada y minutos de espera (si faltan las columnas, esas celdas salen vacias)
+        java.util.Map<Long, com.onest.app.integration.ocr.Llegada> llegadas = solicitudes.llegadas(idsOcr(a.lista()));
+        byte[] xlsx = BandejaExcel.generar(a.lista(), filtros, llegadas == null ? java.util.Map.of() : llegadas);
+        String archivo = "bandeja-examenes-iniciales-"
+                + java.time.LocalDateTime.now(java.time.ZoneId.of("America/Mexico_City"))
+                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".xlsx";
+        return org.springframework.http.ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + archivo + "\"")
+                .contentType(org.springframework.http.MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(xlsx);
+    }
+
+    private static String vacio(String v, String siVacio) {
+        return v == null || v.isBlank() ? siVacio : v.trim();
+    }
+
+    /** Lista ya filtrada y ordenada, mas lo que la pantalla necesita para pintar los filtros. */
+    private record Armado(List<SolicitudExamen> lista, List<String> cuentas, boolean disponible, String origen, List<String> cuenta) {
+    }
+
+    private Armado armar(String estatus, String nss, String nombre, String desde, String hasta, String origen, List<String> cuenta) {
         List<SolicitudExamen> lista = new java.util.ArrayList<>();
         boolean disponible = true;
         String org = origen == null ? "" : origen.trim();
@@ -76,27 +185,15 @@ public class ExamenInicialBandejaController {
         java.util.List<String> cuentas = lista.stream().map(SolicitudExamen::cuenta)
                 .filter(c -> c != null && !c.isBlank()).map(String::trim)
                 .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
-        String cta = cuenta == null ? "" : cuenta.trim();
-        if (!cta.isEmpty()) {
-            lista.removeIf(s -> !cta.equalsIgnoreCase(s.cuenta() == null ? "" : s.cuenta().trim()));
+        // 8-dic-2026 (usuario): varias cuentas a la vez (?cuenta=FISCAL&cuenta=MARTI). Ninguna = todas, como antes.
+        List<String> elegidas = cuenta == null ? List.of() : cuenta.stream()
+                .filter(c -> c != null && !c.isBlank()).map(String::trim).distinct().toList();
+        if (!elegidas.isEmpty()) {
+            java.util.Set<String> claves = elegidas.stream().map(c -> c.toUpperCase(java.util.Locale.ROOT))
+                    .collect(java.util.stream.Collectors.toSet());
+            lista.removeIf(s -> s.cuenta() == null || !claves.contains(s.cuenta().trim().toUpperCase(java.util.Locale.ROOT)));
         }
-
-        long pendientes = lista.stream().filter(s -> SolicitudExamen.PENDIENTE.equals(s.estatus())).count();
-        long enCaptura = lista.stream().filter(s -> SolicitudExamen.EN_CAPTURA.equals(s.estatus())).count();
-        model.addAttribute("solicitudes", lista);
-        model.addAttribute("pendientes", pendientes);
-        model.addAttribute("enCaptura", enCaptura);
-        model.addAttribute("disponible", disponible);
-        model.addAttribute("estatus", estatus == null ? "" : estatus);
-        model.addAttribute("nss", nss == null ? "" : nss);
-        model.addAttribute("nombre", nombre == null ? "" : nombre);
-        model.addAttribute("desde", desde == null ? "" : desde);
-        model.addAttribute("hasta", hasta == null ? "" : hasta);
-        model.addAttribute("origen", org);
-        model.addAttribute("cuenta", cta);
-        model.addAttribute("cuentas", cuentas);
-        model.addAttribute("usuarioActual", usuarioActual());
-        return "pages/examen-inicial-bandeja";
+        return new Armado(lista, cuentas, disponible, org, elegidas);
     }
 
     /** Fecha del filtro (yyyy-MM-dd del input date); vacia o invalida = sin filtro. */

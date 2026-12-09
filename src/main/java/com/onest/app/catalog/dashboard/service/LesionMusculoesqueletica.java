@@ -189,6 +189,20 @@ final class LesionMusculoesqueletica {
             return MULTIPLE;
         }
         String a = area.trim().toLowerCase();
+        // 8-dic-2026: el campo ahora es «Osteomuscular» con el catalogo LESION_ME de SM («ESGUINCE MT»,
+        // «CERVICALGIA / DORSALGIA / LUMBALGIA»...); los valores viejos (Cabeza, Extremidad...) siguen abajo
+        if (a.endsWith(" mt")) {
+            return MT;
+        }
+        if (a.endsWith(" mp")) {
+            return MP;
+        }
+        if (a.contains("cervical") || a.contains("dorsal") || a.contains("lumbal")) {
+            return COLUMNA;
+        }
+        if (a.contains("tronco")) {
+            return CABEZA_TRONCO;
+        }
         if (a.contains("superior")) {
             return MT;
         }

@@ -109,6 +109,11 @@
         .exini-switch-claro .form-check-input { background-color: #fff; border-color: #98A2B3; }
         .exini-switch-claro .form-check-input:focus { box-shadow: 0 0 0 .2rem rgba(0,87,168,.25); border-color: #98A2B3; }
         .exini-switch-claro .form-check-input:checked { background-color: #2B9138; border-color: #2B9138; }
+        /* 8-dic-2026: «Todo normal en la hoja» (hoja con osteomuscular), arriba de los bloques */
+        .exini-hoja-todo { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+            padding: 8px 14px; margin-bottom: 12px; border: 2px dashed #2B9138; background: #F0FAF1; }
+        .exini-hoja-todo b { color: #002850; font-size: .9rem; }
+        .exini-hoja-todo .form-check-label { font-weight: 600; font-size: .9rem; }
         .exini-vitales { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; }
         .exini-vitales label { font-size: .9rem; margin-bottom: 2px; color: #111; }
         .exini-vitales .input-group-text { font-size: .8rem; color: #111; background: #F2F4F7; }
@@ -296,6 +301,19 @@
                         <span class="text-muted fs-sm" th:text="'Hoja ' + ${h.hoja.numero} + ' de ' + ${#lists.size(v.hojas)}">Hoja 1 de 10</span>
                     </div>
                     <p class="text-muted fs-sm mb-3" th:if="${!#strings.isEmpty(h.hoja.ayuda)}" th:text="${h.hoja.ayuda}">ayuda</p>
+                    <!--/* 8-dic-2026 (usuario, opcion c): en la hoja que trae el osteomuscular (FT-SO-05), un «Todo normal en
+                         la hoja» que prende todos los bloques y pone 0 en lo VACIO del osteomuscular (lo capturado se respeta),
+                         como el «Todo normal» de Exploracion fisica del Examen medico. Sin data-modo a proposito: no es de un
+                         bloque y exIniRefrescarSwitches lo recalcula aparte (encendido = todos los bloques normales). */-->
+                    <div class="exini-hoja-todo" th:if="${!#lists.isEmpty(h.secciones.?[!#lists.isEmpty(items.?[type == 'OSTEO'])])}">
+                        <b th:text="${h.hoja.titulo}">Hoja</b>
+                        <div class="form-check form-switch exini-switch exini-switch-claro"
+                             title="Encendido: «Todo normal» en todos los bloques de la hoja y 0 en lo vacío del osteomuscular (lo ya capturado se respeta). Apagado: limpia los bloques; el osteomuscular no se toca">
+                            <input class="form-check-input" type="checkbox" role="switch" th:id="|exIniHojaTodo${h.hoja.numero}|"
+                                   data-hoja-todo onchange="exIniHojaTodoNormal(this);">
+                            <label class="form-check-label" th:for="|exIniHojaTodo${h.hoja.numero}|">Todo normal en la hoja</label>
+                        </div>
+                    </div>
 
                     <!-- Hoja 1: ficha (solo lectura, del biometrico) + contactos de emergencia -->
                     <th:block th:if="${h.hoja.tipo == 'FICHA'}">
@@ -554,7 +572,9 @@
                                  verde con el texto del formato, Si en rojo para el hallazgo. Se deduce del texto: con el
                                  texto normal abre en No aunque antes se hubiera guardado Si */-->
                             <div class="exini-fila exini-okno" th:if="${ay != null and ay.modo != 'OPCIONES'}"
-                                 th:with="val=${it.value ?: ''}, ok=${#strings.equalsIgnoreCase(#strings.trim(it.value ?: ''), ay.normal) or #strings.equalsIgnoreCase(#strings.trim(it.value ?: ''), 'Normal') or #strings.trim(it.value ?: '') == '20/20' or (ant != null and #strings.equalsIgnoreCase(#strings.trim(it.value ?: ''), ant.normal))},
+                                 th:with="viejo=${T(com.onest.app.catalog.examen.service.AyudasFormato).NORMAL_EMNI_ANTERIOR.get(it.fieldName)},
+                                          esViejo=${viejo != null and #strings.trim(it.value ?: '') == viejo},
+                                          val=${esViejo ? ay.normal : (it.value ?: '')}, ok=${esViejo or #strings.equalsIgnoreCase(#strings.trim(it.value ?: ''), ay.normal) or #strings.equalsIgnoreCase(#strings.trim(it.value ?: ''), 'Normal') or #strings.trim(it.value ?: '') == '20/20' or (ant != null and #strings.equalsIgnoreCase(#strings.trim(it.value ?: ''), ant.normal))},
                                           elegido=${v.oknoElegidos['OKNO.' + it.fieldName]},
                                           nn=${T(com.onest.app.catalog.examen.service.AyudasFormato).NORMAL_NO_EMNI.contains(it.fieldName)},
                                           sel=${nn ? (ok ? 'NO' : (#strings.isEmpty(elegido) or #strings.isEmpty(#strings.trim(val)) ? '' : 'SI'))
@@ -762,6 +782,15 @@
                                     </div>
                                 </div>
                             </th:block>
+                        </div>
+
+                        <!--/* 8-dic-2026 (usuario, opcion a): «No usa lentes» pone N/A en los dos campos CON lentes (CL);
+                             los SIN lentes (SL) no se tocan. Solo boton: el «Todo normal» del bloque sigue igual. */-->
+                        <div th:if="${s.nombre == 'Agudeza visual'}" class="mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exIniNoUsaLentes(this);"
+                                    title="Pone N/A en Ojo derecho y Ojo izquierdo con lentes (CL). No toca los sin lentes (SL)">
+                                <i class="ri-eye-line me-1"></i>No usa lentes
+                            </button>
                         </div>
 
                         <!--/* FT-SO-31 desde Plan terapeutico (13-nov-2026, pedido del usuario, solo EMNI): Si abre la captura

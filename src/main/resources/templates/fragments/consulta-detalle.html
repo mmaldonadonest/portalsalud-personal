@@ -38,11 +38,55 @@
                 <i class="ri-printer-line me-1"></i> Imprimir / PDF
             </a>
         </div>
+        <!-- 8-dic-2026 (lamina 5 de SM): el pase de salida se cierra despues (hora de entrada o «No regresó» +
+             observacion), para que no quede abierto y RH no descuente. Solo una vez; queda en Auditoria. -->
+        <div th:if="${paseCerrable}" class="mb-3"
+             th:with="cierre=${paseDet['CIERRE']}">
+            <div th:if="${cierre != null and !#strings.isEmpty(cierre)}" class="alert alert-success py-2 px-3 mb-0 fs-sm">
+                <i class="ri-door-closed-line me-1"></i><b>Pase de salida cerrado:</b>
+                <span th:text="${cierre == 'REGRESO'} ? ('regresó a las ' + ${paseDet['CIERRE_ENTRADA']}) : 'no regresó'">regresó</span>
+                · <span th:text="${paseDet['CIERRE_OBS']}">observación</span>
+                <span class="text-muted" th:text="'(cerrado el ' + ${paseDet['CIERRE_AT']} + ')'">(fecha)</span>
+            </div>
+            <div th:unless="${cierre != null and !#strings.isEmpty(cierre)}" class="border rounded p-3" style="background:#FFF8E1; border-color:#F2C94C !important;">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <i class="ri-door-open-line text-warning fs-5"></i>
+                    <b>Pase de salida abierto</b>
+                    <span class="fs-sm text-muted">Salida <span th:text="${paseDet['SALIDA'] ?: '—'}">--</span>
+                        · Regresa: <span th:text="${paseDet['REGRESA'] == 'SI'} ? 'Sí' : (${paseDet['REGRESA'] == 'NO'} ? 'No' : '—')">—</span></span>
+                </div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <div class="btn-group w-100" role="group" aria-label="Cierre del pase">
+                            <input type="radio" class="btn-check" name="paseCierreAccion" id="paseCierreRegreso" value="REGRESO" onchange="paseCierreElegir();">
+                            <label class="btn btn-outline-success btn-sm" for="paseCierreRegreso">Regresó</label>
+                            <input type="radio" class="btn-check" name="paseCierreAccion" id="paseCierreNoRegreso" value="NO_REGRESO" onchange="paseCierreElegir();">
+                            <label class="btn btn-outline-danger btn-sm" for="paseCierreNoRegreso">No regresó</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fs-sm mb-1" for="paseCierreHora">Hora de entrada</label>
+                        <input type="time" class="form-control form-control-sm" id="paseCierreHora" disabled>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fs-sm mb-1" for="paseCierreObs">Observación <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm" id="paseCierreObs" rows="2" maxlength="500"></textarea>
+                    </div>
+                    <div class="col-12 d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-primary" th:attr="data-nss=${nss}, data-id=${serieId}"
+                                onclick="paseCierreGuardar(this);">
+                            <i class="ri-lock-line me-1"></i>Cerrar pase
+                        </button>
+                        <span id="paseCierreStatus" class="fs-sm"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div class="row g-3">
             <div class="col-md-6" th:each="campo : ${ {
                     {'Tipo de consulta', d.tipoConsulta},
                     {'Área accidente', d.areaAccidente},
-                    {'Área anatómica', d.areaInvolucrada},
+                    {'Osteomuscular (antes Área anatómica)', d.areaInvolucrada},
                     {'Causa', d.causa},
                     {'Peso', d.peso},
                     {'Talla', d.talla},

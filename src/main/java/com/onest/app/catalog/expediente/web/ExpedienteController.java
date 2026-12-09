@@ -127,9 +127,21 @@ public class ExpedienteController {
             String nssDet = data == null ? "" : data.trim();
             String relDet = detalle == null ? null : detalle.consultaRelacionada();
             // C-030 (18-nov-2026): el pase de salida tambien sale en cualquier consulta donde se genero
-            model.addAttribute("esPase", detalle != null
+            boolean esPaseDet = detalle != null
                     && (com.onest.app.catalog.expediente.service.PaseSalidaService.esPase(detalle.tipoConsulta())
-                        || tienePase(nssDet, relDet)));
+                        || tienePase(nssDet, relDet));
+            model.addAttribute("esPase", esPaseDet);
+            // 8-dic-2026 (lamina 5 de SM): estado del cierre del pase (hora de entrada o «No regresó»)
+            java.util.Map<String, String> paseDet = java.util.Map.of();
+            if (esPaseDet) {
+                try {
+                    paseDet = paseSalida.leer(nssDet, relDet);
+                } catch (org.springframework.dao.DataAccessException ex) {
+                    log.warn("[pase-salida] no se pudo leer el cierre del pase: {}", ex.getMessage());
+                }
+            }
+            model.addAttribute("paseDet", paseDet);
+            model.addAttribute("paseCerrable", esPaseDet && relDet != null && !relDet.isBlank());
             var medDet = detalle == null ? java.util.Map.<String, String>of() : camposFormato(
                     com.onest.app.catalog.expediente.service.FormatosConsultaService.MEDICAMENTO, nssDet, relDet);
             var pruebaDet = detalle == null ? java.util.Map.<String, String>of() : camposFormato(
@@ -243,6 +255,47 @@ public class ExpedienteController {
         formatos.aplicarFirmas(model, "FT-SO-02", "CONSULTA:" + detalle.consultaRelacionada(), nssLimpio);
         model.addAttribute("auto", auto != null && !auto.isBlank() && !"0".equals(auto));
         return "pages/formato-ft-so-02";
+    }
+
+    /**
+     * 8-dic-2026 (lamina 5 de SM): cerrar el pase de salida de una consulta ya guardada: hora de entrada (regresó)
+     * o «No regresó», con observacion. Mismo permiso que Consultas (ClinicalAccessFilter cubre /api/nss/consulta*)
+     * y queda en Auditoria. 200 con mensaje si se cerro; 400 con el motivo si no.
+     */
+    @PostMapping(path = "/consulta/pase-salida/cerrar", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE,
+            produces = "text/plain;charset=UTF-8")
+    @ResponseBody
+    @Auditado(modulo = "Consultas", accion = "update", entidad = "Cierre de pase de salida FT-SO-02", registro = "nss",
+            detalle = {"id", "accion", "entrada", "observacion"})
+    public org.springframework.http.ResponseEntity<String> cerrarPaseSalida(
+            @RequestParam("nss") String nss,
+            @RequestParam("id") String id,
+            @RequestParam(name = "accion", required = false) String accion,
+            @RequestParam(name = "entrada", required = false) String entrada,
+            @RequestParam(name = "observacion", required = false) String observacion) {
+        String nssLimpio = nss == null ? "" : nss.trim();
+        if (nssLimpio.isEmpty() || id == null || id.isBlank()) {
+            return org.springframework.http.ResponseEntity.badRequest().body("Falta la consulta.");
+        }
+        var detalle = expedienteService.consultaDetalle(nssLimpio, id.trim()).orElse(null);
+        if (detalle == null) {
+            return org.springframework.http.ResponseEntity.badRequest().body("No existe la consulta.");
+        }
+        if (!com.onest.app.catalog.expediente.service.PaseSalidaService.esPase(detalle.tipoConsulta())
+                && !tienePase(nssLimpio, detalle.consultaRelacionada())) {
+            return org.springframework.http.ResponseEntity.badRequest().body("Esta consulta no tiene pase de salida.");
+        }
+        try {
+            String error = paseSalida.cerrar(nssLimpio, detalle.consultaRelacionada(), accion, entrada, observacion);
+            if (error != null) {
+                return org.springframework.http.ResponseEntity.badRequest().body(error);
+            }
+        } catch (org.springframework.dao.DataAccessException ex) {
+            log.error("[pase-salida] no se pudo cerrar el pase", ex);
+            return org.springframework.http.ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("No se pudo guardar el cierre del pase. Intenta de nuevo.");
+        }
+        return org.springframework.http.ResponseEntity.ok("Pase cerrado.");
     }
 
     /** true si la consulta tiene datos de pase de salida guardados (C-030); sin base, false. */
@@ -415,7 +468,10 @@ public class ExpedienteController {
     @Auditado(modulo = "Consultas", accion = "create", entidad = "Consulta", registro = "nss", detalle = {"tipoConsulta", "causa"})
     public String consultaAlta(@ModelAttribute ConsultaAltaForm form) {
         try {
-            String faltante = com.onest.app.catalog.expediente.service.PaseSalidaService.errorObligatorios(form);
+            String faltante = errorObligatoriosConsulta(form);
+            if (faltante == null) {
+                faltante = com.onest.app.catalog.expediente.service.PaseSalidaService.errorObligatorios(form);
+            }
             if (faltante == null) {
                 faltante = com.onest.app.catalog.expediente.service.FormatosConsultaService.errorObligatorios(form);
             }
@@ -455,6 +511,42 @@ public class ExpedienteController {
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
+    }
+
+    /** Causas osteomusculares del catalogo de SM (MT/MP/GRAL - ALGIA..., CERVICAL / DORSAL / LUMBAR) y Fisioterapia. */
+    private static final java.util.regex.Pattern CAUSA_OSTEO =
+            java.util.regex.Pattern.compile("ALGIA|CONTUSION|CERVICAL|DORSAL|LUMBAR|FISIOTERAPIA", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * 8-dic-2026 (laminas CONSULTAS de SM): signos vitales y motivo obligatorios en todos los tipos (lamina 3) y
+     * «Osteomuscular» (campo areaAnatomica) obligatorio con tipo Fisioterapia o causa osteomuscular (lamina 2).
+     * La pantalla ya lo revisa; aqui se repite para que no entre una consulta incompleta por otra via.
+     */
+    static String errorObligatoriosConsulta(ConsultaAltaForm form) {
+        java.util.List<String> faltan = new java.util.ArrayList<>();
+        java.util.Map<String, String> campos = new java.util.LinkedHashMap<>();
+        campos.put("Peso", form.getPeso());
+        campos.put("Talla", form.getTalla());
+        campos.put("IMC", form.getImc());
+        campos.put("FC", form.getFc());
+        campos.put("FR", form.getFr());
+        campos.put("TA", form.getTa());
+        campos.put("Temperatura", form.getTemperatura());
+        campos.put("Motivo de consulta", form.getMotivo());
+        campos.forEach((nombre, valor) -> {
+            if (valor == null || valor.isBlank()) {
+                faltan.add(nombre);
+            }
+        });
+        if (!faltan.isEmpty()) {
+            return "Faltan datos obligatorios: " + String.join(", ", faltan) + ".";
+        }
+        boolean osteo = com.onest.app.catalog.expediente.service.FisioterapiaService.esFisio(form.getTipoConsulta())
+                || (form.getCausa() != null && CAUSA_OSTEO.matcher(form.getCausa()).find());
+        if (osteo && (form.getAreaAnatomica() == null || form.getAreaAnatomica().isBlank())) {
+            return "Con fisioterapia o causa osteomuscular, elige el detalle en «Osteomuscular».";
+        }
+        return null;
     }
 
     /**
