@@ -55,6 +55,19 @@
         /* C-090 (18-nov-2026, presentacion de SM): el impreso del periodico (FT-SO-17 y sus variantes 16, 18 y 20)
            todo en MAYUSCULAS. Solo al imprimir: lo guardado no cambia. */
         .emle.emle-mayus table.f td { text-transform: uppercase; }
+        /* 10-dic-2026 (usuario) FT-SO-14 Cadena de custodia (fragments/pruebas-adicionales): ocupaba 2/3 de la hoja.
+           Misma letra que los demas formatos; aire parejo entre bloques, firmas mas abajo y las opciones
+           (razon, elementos, tratamiento) repartidas a lo ancho en una tabla interna sin bordes. Una sola hoja.
+           Van AL FINAL y todas con .ftso14-imp: a igual especificidad gana la ultima regla, y ninguna toca los
+           demas formatos. */
+        .ftso14-imp table.f.bloque14 { margin-top: 16px !important; }
+        .ftso14-imp table.f.resp14 { margin-top: 36px !important; }
+        .ftso14-imp .firma14 { margin-top: 46px !important; font-size: 11px !important; }
+        .ftso14-imp .firma14 > div { line-height: 1.5; }
+        .ftso14-imp .firma14 > div:first-child { height: 62px !important; }
+        .ftso14-imp .firma14 img { max-height: 60px !important; }
+        .ftso14-imp table.f table.ops14 { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .ftso14-imp table.f table.ops14 td { border: 0; padding: 0; height: auto; text-align: center; white-space: nowrap; }
     </style>
 </head>
 <body>
@@ -106,16 +119,25 @@
             <td class="e">DOMICILIO</td><td colspan="3" th:text="${d.v('direccion')}"></td>
             <td class="e">TEL</td><td>[[${d.v('telefono')}]] [[${d.v('telefonoF')}]]</td>
         </tr>
-        <tr th:if="${emergencia}">
-            <td class="e">TEL. EMERGENCIA</td><td th:text="${d.v('contactoEmertelefono1')}"></td>
-            <td class="e">NOMBRE</td><td>[[${d.v('contactoEmernombre1')}]] [[${d.v('contactoEmerapellido_paterno1')}]] [[${d.v('contactoEmerapellido_materno1')}]]</td>
-            <td class="e">PARENTESCO</td><td th:text="${d.v('contactoEmerparentesco1')}"></td>
-        </tr>
         <tr th:unless="${emergencia}">
             <td class="e">DEPARTAMENTO</td><td th:text="${d.v('DEPARTAMENTO')}"></td>
             <td class="e">PUESTO</td><td th:text="${d.v('puesto')}"></td>
             <td class="e">TURNO</td><td th:text="${d.v('turno')}"></td>
         </tr>
+        <!--/* 14-dic-2026 (SM, «en el EMNI»): los 3 contactos de emergencia, un renglon por contacto capturado (antes solo
+             el 1). SOLO en FT-SO-04/19, que es la hoja que trae TEL. EMERGENCIA: las demas hojas no tienen ese campo y no
+             se cambian (pendiente preguntar a SM si los quieren tambien ahi). Sin contactos queda el renglon en blanco
+             de siempre. */-->
+        <th:block th:if="${emergencia}"
+                  th:with="ninguno=${#strings.isEmpty(d.v('contactoEmertelefono1') + d.v('contactoEmernombre1') + d.v('contactoEmertelefono2') + d.v('contactoEmernombre2') + d.v('contactoEmertelefono3') + d.v('contactoEmernombre3'))}">
+            <th:block th:each="i : ${ {1, 2, 3} }">
+                <tr th:if="${(ninguno and i == 1) or !#strings.isEmpty(d.v('contactoEmertelefono' + i) + d.v('contactoEmernombre' + i))}">
+                    <td class="e">TEL. EMERGENCIA</td><td th:text="${d.v('contactoEmertelefono' + i)}"></td>
+                    <td class="e">NOMBRE</td><td>[[${d.v('contactoEmernombre' + i)}]] [[${d.v('contactoEmerapellido_paterno' + i)}]] [[${d.v('contactoEmerapellido_materno' + i)}]]</td>
+                    <td class="e">PARENTESCO</td><td th:text="${d.v('contactoEmerparentesco' + i)}"></td>
+                </tr>
+            </th:block>
+        </th:block>
     </table>
 </th:block>
 
@@ -383,6 +405,11 @@
             <td class="c">APTO CONDICIONADO</td><td class="x" th:text="${d.marca('DICTAMEN', 'Apto condicionado')}"></td>
             <td class="c">APTO RESTRINGIDO (INCLUSIÓN)</td><td class="x" th:text="${d.marca('DICTAMEN', 'Apto restringido')}"></td>
             <td class="c">NO APTO</td><td class="x" th:text="${d.marca('DICTAMEN', 'No apto')}"></td>
+        </tr>
+        <!--/* 11-dic-2026 (SM): periodico pendiente de laboratorio; ninguna de las 4 casillas aplica todavia.
+             Solo sale con ese dictamen: los demas impresos quedan igual. */-->
+        <tr th:if="${d.v('DICTAMEN') == 'Pendiente laboratorio'}">
+            <td class="c" colspan="7">PENDIENTE LABORATORIO</td><td class="x">X</td>
         </tr>
         <tr><td colspan="8" class="e">SI NO ES APTO O APTO RESTRINGIDO CITE LAS ANORMALIDADES DESCALIFICANTES</td></tr>
         <tr><td colspan="8" class="caja-c" th:text="${d.v('OBSERVACIONESRESEXAM1')}"></td></tr>

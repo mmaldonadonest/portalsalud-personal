@@ -147,8 +147,11 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr th:each="h : ${historial}"
-                                    th:attr="data-origen=${h.origen}, data-fecha=${h.fecha != null} ? ${#temporals.format(h.fecha, 'yyyy-MM-dd')} : ''">
+                                <!--/* 10-dic-2026: versiones anteriores del EMNI, ocultas (atributo hidden: el filtro
+                                     solo toca style.display y no las destapa); se ven desde el renglon vigente */-->
+                                <tr th:each="h : ${historial}" th:hidden="${h.versionAnterior}"
+                                    th:classappend="${h.versionAnterior} ? 'table-light'"
+                                    th:attr="data-origen=${h.origen}, data-fecha=${h.fecha != null} ? ${#temporals.format(h.fecha, 'yyyy-MM-dd')} : '', data-version-anterior=${h.versionAnterior} ? '1' : null">
                                     <td class="text-nowrap"
                                         th:text="${h.fecha == null} ? '—' : (${h.conHora} ? ${#temporals.format(h.fecha, 'dd/MM/yyyy HH:mm')} : ${#temporals.format(h.fecha, 'dd/MM/yyyy')})">—</td>
                                     <td>
@@ -162,6 +165,11 @@
                                         <!--/* C-008: PDF que el portal guardo al cerrar el examen, con la nomenclatura de SM */-->
                                         <div th:if="${(h.origen == 'PORTAL' or h.origen == 'PRETEST') and h.archivoNombre != null}" class="text-muted fs-12">
                                             <i class="ri-file-pdf-2-line me-1 text-danger"></i><span th:text="${h.archivoNombre}">EMP-NOV-2026-GAMA.pdf</span>
+                                        </div>
+                                        <div th:if="${h.versiones > 0}" class="fs-12">
+                                            <a href="#" class="link-primary" onclick="verVersionesAnteriores(this); return false;"
+                                               th:attr="data-texto=${'Ver versiones anteriores (' + h.versiones + ')'}"
+                                               th:text="${'Ver versiones anteriores (' + h.versiones + ')'}">Ver versiones anteriores (1)</a>
                                         </div>
                                     </td>
                                     <td th:text="${h.dictamen ?: '—'}">—</td>

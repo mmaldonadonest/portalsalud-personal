@@ -51,6 +51,18 @@ public final class PruebasAdicionales {
 
     public static final String TIPO_ITEM = "PRUEBA_ADIC";
 
+    /** Tipos de prueba del FT-SO-14 (10-dic-2026); texto tal cual se guarda y se imprime. */
+    public static final String ANTIDOPING = "ANTIDOPING";
+    public static final String ALCOHOLIMETRIA = "ALCOHOLIMETRÍA";
+
+    /**
+     * FT-SO-14: campo -> tipo de prueba del que depende. Sin tipo marcado (capturas anteriores al 10-dic) se ven
+     * todos, como antes; con tipo, solo los de los tipos marcados (la pantalla oculta y no guarda los demas).
+     */
+    public static final Map<String, String> TIPO_DE_CAMPO = Map.of(
+            "ELEMENTOS", ANTIDOPING, "RESULTADO", ANTIDOPING, "SUSTANCIA", ANTIDOPING,
+            "BASC", ALCOHOLIMETRIA, "RESULTADO_ALC", ALCOHOLIMETRIA);
+
     /** Seccion (y grupo) del modulo Examen medico con las 4 pruebas, sin Ishihara (27-nov-2026, periodico). */
     public static final String SECCION = "Pruebas adicionales";
 
@@ -173,6 +185,10 @@ public final class PruebasAdicionales {
                     texto("ID_TIPO", "Tipo de identificación", "Identificación"),
                     texto("ID_EMITIDA", "Emitida por", "Identificación"),
                     texto("ID_NUMERO", "No. de identificación", "Identificación"),
+                    // 10-dic-2026 (VoBo de SM, opcion a): como el modulo Antidoping, se marca que prueba se hizo
+                    // (una o las dos) y cada una lleva su resultado; elementos/sustancia son del antidoping y el
+                    // % BASC de la alcoholimetria (solo se piden con su tipo marcado, ver TIPO_DE_CAMPO)
+                    checks("TIPO", "Tipo de prueba (puedes marcar las dos)", "Prueba", ANTIDOPING, ALCOHOLIMETRIA),
                     opcion("RAZON", "Razón de la prueba", "Prueba", "ALEATORIA", "PERIÓDICO", "OTRO"),
                     checks("ELEMENTOS", "Elementos a detectar", "Prueba", "AMP", "COC", "OPI", "THC", "MET", "BENZO", "BARB"),
                     // 27-nov-2026 (Word SM «cambioserrores27112026»): BASC solo numero, hora con formato de hora,
@@ -185,9 +201,11 @@ public final class PruebasAdicionales {
                     fecha("FECHA", "Fecha de realización", "Toma de la muestra"),
                     hora("HORA", "Hora", "Toma de la muestra"),
                     texto("LUGAR", "Lugar de la recolección", "Toma de la muestra"),
-                    opcion("RESULTADO", "Resultado", "Toma de la muestra", "POSITIVO", "NEGATIVO"),
+                    // RESULTADO conserva su clave (examenes anteriores al 10-dic): ahora es el del antidoping
+                    opcion("RESULTADO", "Resultado del antidoping", "Toma de la muestra", "POSITIVO", "NEGATIVO"),
                     // casilla chica (SM: «el cuadrito más pequeño, opcional»): etiqueta corta = ancho normal
-                    texto("SUSTANCIA", "Sustancia si es positivo (opcional)", "Toma de la muestra"),
+                    texto("SUSTANCIA", "Sustancia si el antidoping es positivo (opcional)", "Toma de la muestra"),
+                    opcion("RESULTADO_ALC", "Resultado de la alcoholimetría", "Toma de la muestra", "POSITIVO", "NEGATIVO"),
                     realizo()),
                     // 27-nov-2026 (usuario): «Todo normal» = No en tratamiento medico; lo demas son datos de la persona
                     Map.of("TRATAMIENTO", "NO")));
@@ -200,6 +218,31 @@ public final class PruebasAdicionales {
 
     public Prueba prueba(String tag) {
         return PRUEBAS.stream().filter(p -> p.tag().equals(tag)).findFirst().orElse(null);
+    }
+
+    /**
+     * 10-dic-2026 (usuario): candado de la Cadena de custodia (FT-SO-14). Con «¿Lo requiere? Si» no se cierra el
+     * examen hasta capturar todo (se les olvidaba la hora); solo la sustancia queda opcional (SM: «opcional»; con
+     * NEGATIVO se pone N/A sola). Las demas pruebas adicionales siguen sin candado.
+     */
+    public boolean obligatorio(Prueba p, Campo c) {
+        return p != null && c != null && "EXM_FTSO14".equals(p.tag()) && !"SUSTANCIA".equals(c.clave());
+    }
+
+    /** Tipo de prueba del que depende el campo (data-pa-tipo en la pantalla), o null si no depende. */
+    public String tipoDeCampo(Prueba p, Campo c) {
+        return p != null && c != null && "EXM_FTSO14".equals(p.tag()) ? TIPO_DE_CAMPO.get(c.clave()) : null;
+    }
+
+    /** true si el campo se ve: no depende de tipo, no hay tipo marcado (captura vieja) o su tipo esta marcado. */
+    public boolean visiblePorTipo(String json, Prueba p, Campo c) {
+        String t = tipoDeCampo(p, c);
+        return t == null || v(json, "TIPO").isEmpty() || marcado(json, "TIPO", t);
+    }
+
+    /** Impreso: true si la prueba de ese tipo se hizo (o la captura es vieja, sin tipo: se imprime como antes). */
+    public boolean seHizo(String json, String tipo) {
+        return v(json, "TIPO").isEmpty() || marcado(json, "TIPO", tipo);
     }
 
     public String v(String json, String clave) {

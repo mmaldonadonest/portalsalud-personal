@@ -72,6 +72,94 @@ public class OcrWebhookService {
         envios.programar(s.id(), EVENTO, url, cuerpo, 1, LocalDateTime.now(), "SISTEMA");
     }
 
+    static final String EVENTO_NO_ACUDIO = "EXAMEN_INICIAL_NO_PRESENTADO";
+
+    /**
+     * 9-dic-2026: aviso «No acudió» a OCR (docs/ocr-no-se-presento-propuesta-9dic.md). Apagado por omision
+     * (portal.ocr.aviso-no-acudio.activo=false): el contrato vigente con OCR no trae este evento y su receptor lo
+     * rechazaria; se prende en application-prod.properties cuando OCR confirme que lo acepta. Devuelve si se programo.
+     */
+    // 10-dic-2026: OCR ya libero el endpoint -> por omision ENCENDIDO (solo se apaga poniendo false a proposito)
+    @org.springframework.beans.factory.annotation.Value("${portal.ocr.aviso-no-acudio.activo:true}")
+    private boolean avisoNoAcudio;
+
+    /** Al arrancar deja en el log con que valor quedo el aviso, para no adivinar en produccion. */
+    @jakarta.annotation.PostConstruct
+    void anunciarAvisoNoAcudio() {
+        traza.info("[ocr-no-acudio] arranque: aviso a OCR {} (portal.ocr.aviso-no-acudio.activo); segundo aviso {} (portal.ocr.segundo-aviso.activo); tareas programadas {}",
+                avisoNoAcudio ? "ENCENDIDO" : "APAGADO", segundoAviso ? "ENCENDIDO" : "APAGADO", tareasActivas ? "ACTIVAS" : "APAGADAS");
+    }
+
+    public boolean avisoNoAcudioActivo() {
+        return avisoNoAcudio;
+    }
+
+    public boolean programarNoAcudio(SolicitudExamen s, String motivo, String observaciones, LocalDateTime avisadoEn) {
+        if (!avisoNoAcudio) {
+            traza.info("[ocr-no-acudio] solicitud {}: interruptor portal.ocr.aviso-no-acudio.activo apagado, no se programa aviso", s.id());
+            return false;
+        }
+        String url = s.callbackUrl() != null && !s.callbackUrl().isBlank() ? s.callbackUrl() : props.callbackUrl();
+        if (url == null || url.isBlank()) {
+            traza.warn("[ocr-no-acudio] solicitud {} sin URL de webhook (ni la de la solicitud ni portal.ocr.callback-url): no se avisa", s.id());
+            return false;
+        }
+        traza.info("[ocr-no-acudio] solicitud {} ref {}: URL {} (origen {})", s.id(), s.referencia(), url,
+                s.callbackUrl() != null && !s.callbackUrl().isBlank() ? "solicitud" : "configuracion");
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("evento", EVENTO_NO_ACUDIO);
+        m.put("solicitudId", s.id());
+        m.put("referenciaOcr", s.referencia());
+        m.put("nss", s.nss());
+        m.put("curp", s.curp());
+        m.put("estatus", "NO_ACUDIO");
+        m.put("dictamen", null);
+        m.put("motivo", motivo);
+        m.put("observaciones", observaciones == null || observaciones.isBlank() ? null : observaciones);
+        m.put("avisadoEn", avisadoEn.atZone(ZoneId.of("America/Mexico_City")).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+        m.put("caduca", s.caduca() == null ? null : s.caduca().toString());
+        try {
+            String cuerpo = json.writeValueAsString(m);
+            envios.programar(s.id(), EVENTO_NO_ACUDIO, url, cuerpo, 1, LocalDateTime.now(), "SISTEMA");
+            // el envio real lo hace procesarPendientes (cada minuto) y queda en la traza [ocr-webhook]
+            traza.info("[ocr-no-acudio] solicitud {}: aviso encolado en SERV_MED_INTEGRACION_ENVIO (tareas programadas {} en esta copia); cuerpo {}",
+                    s.id(), tareasActivas ? "ACTIVAS" : "APAGADAS -> lo manda otro servidor", cuerpo);
+            return true;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
+     * 14-dic-2026: segundo aviso automatico cuando el medico libera un «Pendiente estudios» (vuelve a finalizar con
+     * otro dictamen). OCR (respuesta del 14-dic, opcion a) lo acepta con el MISMO cuerpo y evento; lo resuelve por
+     * solicitudId y el ultimo aviso gana. Es lo mismo que «Reenviar» en /admin/integracion-ocr, pero sin intervencion.
+     * Interruptor portal.ocr.segundo-aviso.activo: encendido por omision (OCR ya lo acepta); false = solo la bandeja.
+     */
+    @org.springframework.beans.factory.annotation.Value("${portal.ocr.segundo-aviso.activo:true}")
+    private boolean segundoAviso;
+
+    public boolean programarSegundoAviso(SolicitudExamen s, String dictamenAnterior) {
+        if (!segundoAviso) {
+            traza.info("[ocr-segundo-aviso] solicitud {}: interruptor portal.ocr.segundo-aviso.activo apagado, no se avisa a OCR ({} -> {})",
+                    s.id(), dictamenAnterior, s.dictamen());
+            return false;
+        }
+        String url = s.callbackUrl() != null && !s.callbackUrl().isBlank() ? s.callbackUrl() : props.callbackUrl();
+        if (url == null || url.isBlank()) {
+            traza.warn("[ocr-segundo-aviso] solicitud {} sin URL de webhook: no se avisa", s.id());
+            return false;
+        }
+        int anulados = envios.anularPendientes(s.id(), EVENTO, "Reemplazado por el segundo aviso (dictamen " + codigo(s.dictamen()) + ")");
+        int intento = envios.porSolicitud(s.id()).size() + 1;
+        String cuerpo = cuerpo(s);
+        envios.programar(s.id(), EVENTO, url, cuerpo, intento, LocalDateTime.now(), "SISTEMA");
+        traza.info("[ocr-segundo-aviso] solicitud {} ref {}: {} -> {}; aviso encolado (intento {}, {} envios viejos sacados de la cola; tareas programadas {}); cuerpo {}",
+                s.id(), s.referencia(), dictamenAnterior, s.dictamen(), intento, anulados,
+                tareasActivas ? "ACTIVAS" : "APAGADAS -> lo manda otro servidor", cuerpo);
+        return true;
+    }
+
     /** Reenvio manual: nuevo intento inmediato con el cuerpo actual de la solicitud. */
     public void reenviar(long solicitudId, String usuario) {
         SolicitudExamen s = solicitudes.porId(solicitudId).orElseThrow(() -> new IllegalArgumentException("Solicitud no existe"));
@@ -152,6 +240,12 @@ public class OcrWebhookService {
         boolean agotado = e.intento() > ESPERA_MIN.length;
         envios.resultado(e.id(), agotado ? "AGOTADO" : "FALLO", code, respuesta);
         log.warn("[ocr] webhook solicitud {} intento {} fallo ({}): {}", e.solicitudId(), e.intento(), code, respuesta);
+        // 14-dic-2026: si mientras tanto se programo otro envio (segundo aviso o «Reenviar»), no se reintenta el cuerpo
+        // viejo: llegaria despues del nuevo y en OCR el ultimo aviso gana
+        if (!agotado && envios.hayPosterior(e.solicitudId(), e.evento(), e.id())) {
+            traza.info("[ocr-webhook] solicitud {} intento {}: no se reintenta, ya hay un envio mas nuevo", e.solicitudId(), e.intento());
+            return;
+        }
         if (!agotado) {
             int minutos = ESPERA_MIN[Math.min(e.intento(), ESPERA_MIN.length) - 1];
             envios.programar(e.solicitudId(), e.evento(), e.url(), cuerpo, e.intento() + 1, LocalDateTime.now().plusMinutes(minutos), "SISTEMA");

@@ -64,6 +64,14 @@ public record CampoNss(String encabezado, String columna, Tipo tipo, int maximo,
         return new CampoNss("NSS", "NSS", Tipo.NSS, 13, null, true, false, null);
     }
 
+    /**
+     * NSS que el formato anterior no traia (antidoping/alcoholimetria 2026, 14-dic-2026): si la columna o la celda
+     * vienen vacias, el renglon entra sin persona (ValidadorNss.reglasPrueba2026 lo pone en ceros).
+     */
+    static CampoNss nssQuePuedeFaltar() {
+        return new CampoNss("NSS", "NSS", Tipo.NSS, 13, null, false, false, null, true);
+    }
+
     static CampoNss texto(String encabezado, String columna, int maximo) {
         return new CampoNss(encabezado, columna, Tipo.TEXTO, maximo, null, false, false, null);
     }

@@ -13,7 +13,7 @@
   JS: exIniInit / exIniIr / exIniSino / exIniSwitchNormal / exIniAutosave / exIniFinalizar
   en pages/nss-search.html (loadModuleView llama exIniInit si encuentra #exIni).
 -->
-<div th:fragment="shell" id="exIni" th:attr="data-nss=${v.nss}, data-hoja=${v.hojaActual}, data-total-hojas=${#lists.size(v.hojas)}, data-tiene-inicial=${v.ultimoFinalizado != null}, data-bloqueado=${v.candado.bloqueado and v.borrador == null} ? 'si' : null">
+<div th:fragment="shell" id="exIni" th:attr="data-nss=${v.nss}, data-hoja=${v.hojaActual}, data-total-hojas=${#lists.size(v.hojas)}, data-tiene-inicial=${v.ultimoFinalizado != null}, data-ocr-avisado=${ocrAvisado},data-bloqueado=${v.candado.bloqueado and v.borrador == null} ? 'si' : null">
     <style>
         /* Estilos locales del asistente: nada de esto afecta al modulo Examen medico. */
         /* Cuadricula uniforme 5 x 2: las 10 pestanas del mismo tamano, nombre corto en una
@@ -696,7 +696,7 @@
                         </th:block>
                         <!--/* 5-dic-2026 (usuario): «Carta compromiso» (chips Si/No), misma bandera que la casilla del dictamen */-->
                         <th:block th:each="it : ${s.items}" th:if="${it.type == 'CARTA'}">
-                            <th:block th:replace="~{fragments/pruebas-adicionales :: carta(${it})}"></th:block>
+                            <th:block th:replace="~{fragments/pruebas-adicionales :: carta(${it}, ${s.items.^[type == 'CARTA_FECHA']})}"></th:block>
                         </th:block>
 
                         <!-- Resto: texto / fecha / area / resultado en cuadricula -->
@@ -773,12 +773,18 @@
                                     <label th:text="${it.label}">Dictamen</label>
                                     <div class="exini-chips exini-dictamen">
                                         <input type="hidden" th:name="${it.fieldName}" th:value="${it.value}">
+                                        <!--/* 14-dic-2026 (SM): Apto y No apto juntos, al inicio (igual en examen-seccion.html) */-->
                                         <button type="button" class="btn r-apto" th:classappend="${it.value == 'apto'} ? 'activo' : ''" data-val="apto" onclick="exIniChip(this);"><i class="ri-checkbox-circle-line"></i> Apto</button>
+                                        <button type="button" class="btn r-noapto" th:classappend="${it.value == 'no_apto'} ? 'activo' : ''" data-val="no_apto" onclick="exIniChip(this);"><i class="ri-close-circle-line"></i> No apto</button>
                                         <button type="button" class="btn r-cond" th:classappend="${it.value == 'apto_condicionado'} ? 'activo' : ''" data-val="apto_condicionado" onclick="exIniChip(this);"><i class="ri-error-warning-line"></i> Apto condicionado</button>
                                         <button type="button" class="btn r-rest" th:classappend="${it.value == 'apto_restringido'} ? 'activo' : ''" data-val="apto_restringido" onclick="exIniChip(this);"><i class="ri-forbid-line"></i> Apto restringido</button>
-                                        <button type="button" class="btn r-noapto" th:classappend="${it.value == 'no_apto'} ? 'activo' : ''" data-val="no_apto" onclick="exIniChip(this);"><i class="ri-close-circle-line"></i> No apto</button>
                                         <!--/* 25-nov-2026 (SM): quinto dictamen, candado de no contratacion hasta tener los estudios */-->
                                         <button type="button" class="btn r-pend" th:classappend="${it.value == 'pendiente_estudios'} ? 'activo' : ''" data-val="pendiente_estudios" onclick="exIniChip(this);"><i class="ri-time-line"></i> Pendiente estudios</button>
+                                    </div>
+                                    <!--/* 14-dic-2026 (usuario): la regla como advertencia, solo cuando OCR ya recibio un dictamen de esta
+                                         persona (volver a finalizar). Finalizar como pendiente lo rechazan la pantalla y el servidor. */-->
+                                    <div th:if="${ocrAvisado != null and !#strings.isEmpty(ocrAvisado)}" class="alert alert-warning py-2 px-3 mt-2 mb-0 fs-sm exini-regla-pend">
+                                        <i class="ri-alert-line me-1"></i>Solo se puede pasar de «Pendiente estudios» a otro dictamen, no al revés.
                                     </div>
                                 </div>
                             </th:block>

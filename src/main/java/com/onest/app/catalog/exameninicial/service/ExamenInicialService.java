@@ -474,8 +474,12 @@ public class ExamenInicialService {
                             || "SERV_MED_ANT_PATOLOGICOS.ALIMENTACION".equals(it.fieldName())
                             // FT-SO-05 (10-nov, decision del usuario): cuestionario opcional, no baja el avance
                             || "OSTEO".equals(it.type())
+                            // 11-dic-2026: «¿Desea emitir FT-SO-31?» del modulo Examen medico; el EMNI tiene la suya
+                            || "FTSO31".equals(it.type())
                             // C-069: Ishihara tambien es opcional
                             || "ISHIHARA".equals(it.type())
+                            // 15-dic-2026: la fecha de la carta solo se pide con la carta en Si (lo valida finalizar)
+                            || "CARTA_FECHA".equals(it.type())
                             // 26-nov-2026: las demas pruebas adicionales (FT-SO-08/10/01/14) tambien
                             || com.onest.app.catalog.examen.service.PruebasAdicionales.TIPO_ITEM.equals(it.type())
                             // E-030 (10-nov, Word SM punto 9): FUP puede quedar en blanco (sin partos; punto 7)
@@ -795,6 +799,26 @@ public class ExamenInicialService {
         if (dictamen.isBlank()) {
             throw new IllegalArgumentException("Selecciona el resultado del examen (hoja 10) antes de finalizar");
         }
+        // 14-dic-2026 (usuario): de «Pendiente estudios» se puede pasar a otro dictamen, pero NO al reves. Si la
+        // solicitud de OCR de esta persona ya se cerro con un dictamen final (Apto, Apto condicionado, etc.) y no hay
+        // una solicitud nueva abierta, no se vuelve a finalizar como pendiente: OCR ya tiene el final (caso del 08/12,
+        // Apto condicionado 18:13 -> Pendiente 18:27). Una solicitud nueva de OCR (nuevo proceso) si lo permite.
+        if (ExamenService.PENDIENTE_ESTUDIOS.equals(dictamen.trim())) {
+            try {
+                if (solicitudes.activaPorNss(limpio).isEmpty()) {
+                    solicitudes.ultimaFinalizadaPorNss(limpio)
+                            .filter(sol -> sol.dictamen() != null && !sol.dictamen().isBlank()
+                                    && !ExamenService.PENDIENTE_ESTUDIOS.equals(sol.dictamen()))
+                            .ifPresent(sol -> {
+                                throw new IllegalArgumentException("No se puede cambiar a «Pendiente estudios»: este examen ya se"
+                                        + " finalizó como «" + etiquetaDictamen(sol.dictamen()) + "» y ese dictamen ya se le envió a OCR."
+                                        + " Solo se puede pasar de «Pendiente estudios» a otro dictamen, no al revés.");
+                            });
+                }
+            } catch (org.springframework.dao.DataAccessException ex) {
+                log.debug("[examen-inicial] sin tabla de solicitudes: {}", ex.getMostSpecificCause().getMessage());
+            }
+        }
         // Regla del PO (misma que en el modulo general): dictamen sin diagnostico ICD no se guarda
         if (b.getOrDefault("SERV_MED_DIAGNOSTICO.OBSERVACIONES", "").isBlank()) {
             throw new IllegalArgumentException("Captura el diagnóstico desde el catálogo ICD (hoja 10) antes de finalizar");
@@ -805,6 +829,12 @@ public class ExamenInicialService {
         if (!"SI".equals(emitir) && !"NA".equals(emitir)) {
             throw new IllegalArgumentException("Contesta «¿Desea emitir dictamen de certificación de aptitud médica laboral?» "
                     + "en Plan terapéutico (hoja 10) antes de finalizar");
+        }
+        // 15-dic-2026 (SM): carta compromiso marcada Si = Fecha de cumplimiento obligatoria. Antes del WS, por lo mismo
+        String errorCarta = ExamenService.errorCartaFecha(b.get("TAG." + ExamenService.TAG_CARTA_COMPROMISO),
+                b.get("TAG." + ExamenService.TAG_CARTA_FECHA));
+        if (errorCarta != null) {
+            throw new IllegalArgumentException(errorCarta + " Está en Pruebas adicionales y junto al dictamen (hoja 10).");
         }
         if ("SI".equals(emitir)) {
             try {

@@ -70,6 +70,11 @@ public class PretestService {
         return repository.ultimoGuardado(normalizeNss(nss), SUFFIX);
     }
 
+    /** Ultimo guardado hecho en el portal (sin lo migrado del PHP); null si el Pre-test solo existe migrado. */
+    public LocalDateTime ultimoGuardadoPortal(String nss) {
+        return repository.ultimoGuardadoPortal(normalizeNss(nss), SUFFIX);
+    }
+
     /** Guarda cada campo (base -> base+PRETEST) con DELETE+INSERT. */
     @Transactional
     public void save(String nss, Map<String, String> fields) {

@@ -214,6 +214,62 @@ public enum LayoutNss {
             catalogo("STATUS", "STATUS", "STATUS_ANTIDOPING", false),
             texto("OBSERVACIONES", "OBSERVACIONES", 1000))),
 
+    // 11-dic-2026: formatos de SM «ANTIDOPING 2026 NOV» y «ALCOHOLIMETRIA 2026 NOV-1» (encabezado en la fila 3). Un
+    // archivo por tipo de prueba y SIN NSS: van a la MISMA tabla que el layout anterior (las graficas ya separan por
+    // TIPO_PRUEBA) con NSS en ceros («sin persona»: cuentan en las graficas, no aparecen en ningun expediente) y
+    // TIPO_PRUEBA fijo por layout (columnasDerivadas). empleado = false: sin NSS no hay biometrico que consultar; los
+    // datos de la persona vienen en el archivo. FOLIO, RANGO_EDAD y EMPRESA: docs/script-prod/excel-nss-25-antidoping-
+    // alcoholimetria-2026.sql (CORRER ANTES del WAR). El reemplazo por predio y mes va POR TIPO (XlsNssRepository):
+    // subir el de alcoholimetria no borra el antidoping del mismo predio y mes. MES no se guarda (sale de la FECHA);
+    // si no cuadra con la FECHA se avisa.
+    // 14-dic-2026 (usuario): «es el mismo archivo» que alcoholimetria NOV 2026: si trae NSS se liga a la persona igual.
+    // 14-dic-2026 (usuario): en pantalla solo «ANTIDOPING» (el de octubre quedo apagado); el enum no cambia porque
+    // es lo que se guarda en SERV_MED_XLS_LOTE.LAYOUT
+    ANTIDOPING_2026("ANTIDOPING", "SERV_MED_XLS_ANTIDOPING", true, List.of(
+            CampoNss.nssQuePuedeFaltar(),
+            catalogo("PREDIO", "PREDIO", "PREDIO", true),
+            textoObligatorio("FOLIO", "FOLIO", 40),
+            texto("MES", "MES_ARCHIVO", 20),
+            fecha("FECHA", "FECHA", true),
+            textoObligatorio("NOMBRE", "NOMBRE", 300),
+            catalogo("EDAD", "RANGO DE EDAD", "RANGO_EDAD", "RANGO_EDAD", false),
+            catalogo("GENERO", "SEXO", "GENERO", "GENERO", false),
+            texto("EMPRESA", "AGENCIA", "EMPRESA", 160),
+            texto("CUENTA", "CUENTA", 160),
+            catalogo("AREA", "AREA", "AREA", true),
+            texto("PUESTO", "PUESTO", 160),
+            catalogo("RESULTADO", "RESULTADO", "RESULTADO_PRUEBA", true),
+            // Hasta 4 sustancias: la primera bajo «SUBSTANCIA» y las otras en las 3 columnas SIN encabezado de junto
+            // (celda combinada en el formato de SM). ValidadorNss.sustancias2026 las junta en SUSTANCIA.
+            texto("SUBSTANCIA", "SUSTANCIA", "SUSTANCIA_ARCHIVO", 20),
+            catalogo("CONCLUSION", "CONCLUSION", "CONCLUSION_ANTIDOPING", false),
+            catalogo("STATUS", "STATUS", "STATUS_ANTIDOPING", false),
+            // «ONSERVACIONES»: asi viene en el formato de SM (error de dedo). Trae el motivo de la prueba.
+            texto("OBSERVACIONES", "ONSERVACIONES", "OBSERVACIONES", 1000))),
+
+    // Mismas columnas que ANTIDOPING_2026, salvo: AGENCIA (= EMPRESA), «CANTIDAD %» en lugar de SUBSTANCIA y el motivo
+    // en la columna SIN encabezado despues de STATUS (ValidadorNss.motivoAlcoholimetria2026).
+    // 14-dic-2026 (formato «ALCOHOLIMETRIA NOV 2026», usuario): ahora trae NSS (ligado a la persona; si no esta en el
+    // biometrico entra con aviso) y OBSERVACIONES con encabezado. Las dos pueden faltar (formato anterior).
+    ALCOHOLIMETRIA_2026("ALCOHOLIMETRIA", "SERV_MED_XLS_ANTIDOPING", true, List.of(
+            CampoNss.nssQuePuedeFaltar(),
+            catalogo("PREDIO", "PREDIO", "PREDIO", true),
+            textoObligatorio("FOLIO", "FOLIO", 40),
+            texto("MES", "MES_ARCHIVO", 20),
+            fecha("FECHA", "FECHA", true),
+            textoObligatorio("NOMBRE", "NOMBRE", 300),
+            catalogo("EDAD", "RANGO DE EDAD", "RANGO_EDAD", "RANGO_EDAD", false),
+            catalogo("GENERO", "SEXO", "GENERO", "GENERO", false),
+            texto("AGENCIA", "EMPRESA", "EMPRESA", 160),
+            texto("CUENTA", "CUENTA", 160),
+            catalogo("AREA", "AREA", "AREA", true),
+            texto("PUESTO", "PUESTO", 160),
+            catalogo("RESULTADO", "RESULTADO", "RESULTADO_PRUEBA", true),
+            decimal("CANTIDAD %", "ALCOHOLEMIA %", "ALCOHOLEMIA"),
+            catalogo("CONCLUSION", "CONCLUSION", "CONCLUSION_ANTIDOPING", false),
+            catalogo("STATUS", "STATUS", "STATUS_ANTIDOPING", false),
+            CampoNss.textoQuePuedeFaltar("OBSERVACIONES", null, "OBSERVACIONES", 1000))),
+
     // 27-nov-2026: layout de SM «8 MATERNIDAD 2026» (un renglon por caso, encabezado en dos filas que junta
     // CargaNssService.combinarEncabezados). FECHA ya no viene en el archivo: es el dia 1 del MES DETECCION
     // (lo arma ValidadorNss), y con esa FECHA se cuentan los casos en las graficas y se reemplaza por predio y
@@ -340,7 +396,8 @@ public enum LayoutNss {
      * (regla del 3-nov-2026, CargaNssService.completarDelBiometrico). Consumibles no llevan NSS.
      */
     public boolean aceptaNssCeros() {
-        return campos.stream().anyMatch(c -> c.tipo() == CampoNss.Tipo.NSS) && !exigeBiometrico();
+        // 11-dic-2026: los formatos de SM 2026 de antidoping/alcoholimetria no traen NSS; todo entra en ceros
+        return (campos.stream().anyMatch(c -> c.tipo() == CampoNss.Tipo.NSS) && !exigeBiometrico()) || tipoPruebaFijo() != null;
     }
 
     /**
@@ -366,7 +423,40 @@ public enum LayoutNss {
 
     /** Columnas que se leen del Excel pero no existen en la tabla: solo sirven para calcular otra (ValidadorNss). */
     public List<String> columnasNoGuardadas() {
-        return this == INCAPACIDADES ? List.of("COSTO_INTERNA") : List.of();
+        return switch (this) {
+            case INCAPACIDADES -> List.of("COSTO_INTERNA");
+            // MES solo sirve para avisar si no cuadra con la FECHA; la primera sustancia se junta con las otras 3
+            case ANTIDOPING_2026 -> List.of("MES_ARCHIVO", "SUSTANCIA_ARCHIVO");
+            case ALCOHOLIMETRIA_2026 -> List.of("MES_ARCHIVO");
+            default -> List.of();
+        };
+    }
+
+    /**
+     * 11-dic-2026 (usuario, opcion a): ANTIDOPING_2026 y ALCOHOLIMETRIA_2026 quedan APAGADOS hasta que SM termine el
+     * layout: no salen en la lista de tipos ni se reconocen al subir el archivo, asi el WAR no depende del SQL
+     * excel-nss-25. Para prenderlos, quitarlos de este switch (y correr antes excel-nss-25).
+     * 14-dic-2026 (usuario): PRENDIDOS. excel-nss-25 ya corrido en produccion y el formato ya trae NSS. El interruptor
+     * se queda para apagar un layout sin borrarlo: agregar aqui {@code case X -> false;}.
+     * 14-dic-2026 (usuario): ANTIDOPING (plantilla de octubre) APAGADO: SM ya no la usa y en la lista se confundia
+     * con el formato 2026. Lo ya cargado con ella sigue en la tabla y en las graficas (el lote guarda el nombre del enum).
+     */
+    public boolean activo() {
+        return this != ANTIDOPING;
+    }
+
+    /** Layouts que se pueden cargar (los apagados no se ofrecen ni se detectan). */
+    public static List<LayoutNss> activos() {
+        return java.util.Arrays.stream(values()).filter(LayoutNss::activo).toList();
+    }
+
+    /** 11-dic-2026: tipo de prueba fijo de los formatos de SM 2026 (un archivo por tipo); null en los demas. */
+    public String tipoPruebaFijo() {
+        return switch (this) {
+            case ANTIDOPING_2026 -> "ANTIDOPING";
+            case ALCOHOLIMETRIA_2026 -> "ALCOHOLEMIA";
+            default -> null;
+        };
     }
 
     /**
@@ -379,6 +469,10 @@ public enum LayoutNss {
             case MEDICAMENTOS -> List.of("FECHA");
             case MATERNIDAD -> List.of("FECHA", "CLAVE_EMBARAZO");   // FECHA = dia 1 del MES DETECCION
             case ANTIDOPING -> List.of("SUSTANCIA");
+            // 11-dic-2026: un tipo de prueba por archivo. 14-dic-2026: NSS y OBSERVACIONES ya son campos del layout
+            // (pueden faltar; ValidadorNss.reglasPrueba2026 pone el NSS en ceros y el motivo de la columna sin titulo)
+            case ANTIDOPING_2026 -> List.of("TIPO_PRUEBA", "SUSTANCIA");
+            case ALCOHOLIMETRIA_2026 -> List.of("TIPO_PRUEBA");
             default -> List.of();
         };
     }

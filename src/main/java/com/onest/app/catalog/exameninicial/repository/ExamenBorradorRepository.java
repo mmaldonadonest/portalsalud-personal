@@ -119,6 +119,16 @@ public class ExamenBorradorRepository {
         }, args.toArray());
     }
 
+    /** Renglon de la bandeja de un examen Directo (9-dic-2026, «No acudió»): NSS, estatus y quien lo trae. */
+    public record Fila(long id, String nss, String estatus, String updatedBy) {
+    }
+
+    public Optional<Fila> fila(long id) {
+        return jdbc.query("SELECT ID, NSS, ESTATUS, UPDATED_BY FROM SERV_MED_EXAMEN_BORRADOR WHERE ID = ?",
+                (rs, i) -> new Fila(rs.getLong("ID"), rs.getString("NSS"), rs.getString("ESTATUS"), rs.getString("UPDATED_BY")),
+                id).stream().findFirst();
+    }
+
     public Optional<Borrador> buscar(String nss) {
         List<Borrador> rows = jdbc.query(
                 "SELECT ID, HOJA_ACTUAL, DATOS, UPDATED_AT, UPDATED_BY FROM SERV_MED_EXAMEN_BORRADOR"

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guia de revision - Graficas de Accidentabilidad</title>
+<style>
+  :root { color-scheme: light; }
+  body {
+    background: #ffffff;
+    color: #1a1a1a;
+    font-family: "Segoe UI", Arial, sans-serif;
+    line-height: 1.5;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 24px 16px 60px;
+  }
+  h1 { font-size: 1.5rem; border-bottom: 3px solid #0b5394; padding-bottom: 8px; }
+  h2 { font-size: 1.15rem; color: #0b5394; margin-top: 28px; }
+  p.intro { background: #eef4fb; border-left: 4px solid #0b5394; padding: 12px 14px; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 0.93rem; }
+  th, td { border: 1px solid #ccc; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #0b5394; color: #fff; }
+  tr:nth-child(even) td { background: #f6f8fa; }
+  .num { text-align: right; white-space: nowrap; }
+  .nota { background: #fff7e6; border-left: 4px solid #e69500; padding: 12px 14px; border-radius: 4px; margin: 18px 0; }
+  ol li { margin-bottom: 6px; }
+  code { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; }
+  .chip { display:inline-block; background:#0b5394; color:#fff; border-radius:3px; padding:1px 7px; font-size:0.8rem; margin-right:6px; }
+</style>
+</head>
+<body>
+
+<h1>Guia de revision &mdash; Graficas de Accidentabilidad</h1>
+
+<p class="intro">
+  Esta guia es para revisar las 8 graficas nuevas del modulo <strong>Accidentabilidad</strong> del portal
+  y cuadrarlas contra el PPT <em>MORBILIDAD GCIA OCT 2026</em>. No valida datos: valida que cada grafica
+  muestre lo correcto. Las cifras pueden salir mas bajas que en el PPT (ver nota al final); eso es esperado.
+</p>
+
+<h2>Como entrar</h2>
+<ol>
+  <li>Portal &rarr; menu &rarr; <strong>Accidentabilidad</strong> (modulo de analisis / dashboard).</li>
+  <li>Arriba de las graficas estan los filtros: <strong>fecha inicial</strong>, <strong>fecha final</strong>,
+      <strong>predio</strong> y <strong>cuenta</strong>. Para comparar contra el PPT de octubre, pon el rango
+      <strong>01/01/2026 al 31/10/2026</strong>, predio y cuenta en <em>(todos)</em>.</li>
+  <li>Boton <strong>Exportar</strong>: baja un CSV con las cifras de cada seccion para cotejar numero por numero.</li>
+</ol>
+
+<h2>Que revisar en cada grafica</h2>
+<table>
+  <thead>
+    <tr><th>#</th><th>Grafica</th><th>Que muestra</th><th>Como validarla</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td><strong>Personas con ST7 &mdash; acumulado mensual</strong></td>
+      <td>Barras por mes (ENE..OCT) con una barra inicial <strong>&laquo;Ano anterior&raquo;</strong> para lo que viene arrastrado.</td>
+      <td>Que esten los 10 meses en orden y la barra &laquo;Ano anterior&raquo; al inicio. El arrastre se calcula por la <strong>fecha del accidente</strong> (no por un campo &laquo;mes reportado&raquo;), asi que puede no cuadrar exacto con el PPT.</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td><strong>Personas con ST7 por genero</strong></td>
+      <td>Pastel FEMENINO / MASCULINO.</td>
+      <td>Dos rebanadas, FEM y MASC, con porcentaje. Si aparece &laquo;Sin dato&raquo;, avisar (seria un registro sin genero).</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><strong>Tipo de riesgo</strong></td>
+      <td>Pastel TRAYECTO / LABORAL.</td>
+      <td>Las dos rebanadas suman el total de casos del rango.</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td><strong>Causas de riesgo</strong></td>
+      <td>Barras por causa (vial, caida, golpe, etc.).</td>
+      <td>Las causas y el orden (de mayor a menor). Esta ya existia; confirmar que no cambio.</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td><strong>Status de ST7</strong></td>
+      <td>Barras de 4 rubros: PENDIENTE, CALIFICADO, IMPROCEDENTE, <strong>JURIDICO (BAJA INCONCLUSO)</strong>.</td>
+      <td>Que esten los 4 rubros con ese nombre exacto del cuarto. Suman el total de casos.</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td><strong>Costo de RT</strong></td>
+      <td>Barras: CALIFICADO (positivo) vs IMPROCEDENTE (puede salir <strong>negativo</strong>).</td>
+      <td>Que la barra de improcedente pueda ir hacia abajo (negativa) sin romperse.</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td><strong>Personas accidentadas &mdash; atencion IMSS por predio</strong></td>
+      <td>Barras por predio, con <strong>todos</strong> los predios del catalogo (incluye los que estan en 0).</td>
+      <td>Que aparezcan los 15 predios aunque algunos marquen 0.</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td><strong>Riesgos por cuenta</strong></td>
+      <td>Barras horizontales por cuenta (ECOMMERCE, P&amp;G, AVANTE, ZARA, etc.).</td>
+      <td>Que las cuentas salgan ordenadas de mayor a menor. Solo cuenta los casos que traen cuenta capturada.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="nota">
+  <strong>Por que el portal puede marcar menos casos que el PPT.</strong>
+  El portal rechaza los renglones incompletos (sin fecha de inicio, con dias/costo negativos) y los NSS que
+  no existan como empleado en el biometrico. El PPT se arma con todo el Excel. La diferencia es normal: no hay
+  que forzar a que cuadre. Si algun total se aleja mucho, revisar el archivo de <strong>rechazados</strong> que
+  genera la carga (queda en el historial de carga, junto al Excel original).
+</div>
+
+<h2>Si algo se ve mal</h2>
+<ol>
+  <li>Anotar <strong>que grafica</strong>, el <strong>rango de fechas</strong> y el <strong>predio/cuenta</strong> con que estaba filtrando.</li>
+  <li>Bajar el <strong>CSV</strong> con ese mismo filtro (sirve para comparar el numero exacto).</li>
+  <li>Mandar las dos cosas y, si es diferencia de cantidad, revisar primero el archivo de rechazados antes de reportar.</li>
+</ol>
+
+</body>
+</html>

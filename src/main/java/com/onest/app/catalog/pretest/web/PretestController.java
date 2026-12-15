@@ -152,7 +152,11 @@ public class PretestController {
         // firmas (modulo de firmas, 20-oct-2026): el pretest es uno por NSS y se rehace; el documento es
         // NSS + momento del ultimo guardado, asi un pretest nuevo tiene su propio autor
         formatos.aplicarFirmas(model, "PRETEST", registroPretest(nssLimpio, guardado), nssLimpio);
-        model.addAttribute("ahora", DocumentoImpresoService.ahora());
+        // 10-dic-2026 (usuario): un Pre-test que solo existe migrado del PHP no tiene fecha real (el sistema viejo
+        // no la guardaba; la de la base es la de la migracion, 1-oct-2026): «sin fecha», no una fecha falsa
+        LocalDateTime delPortal = guardado == null ? null : pretestService.ultimoGuardadoPortal(nssLimpio);
+        model.addAttribute("elaborado", guardado != null && delPortal == null
+                ? "sin fecha (migrado del sistema anterior)" : DocumentoImpresoService.elaborado(delPortal));
         model.addAttribute("auto", auto != null && !auto.isBlank() && !"0".equals(auto));
         return "pages/pretest-documento";
     }

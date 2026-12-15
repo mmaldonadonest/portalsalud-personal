@@ -302,6 +302,8 @@ a:hover {
 .pa-campo { display: flex; flex-direction: column; }
 .pa-campo > label { font-size: .88rem; margin-bottom: 2px; flex-grow: 1; }
 .pa-campo.pa-ancho { grid-column: 1 / -1; }
+/* 10-dic-2026: candado FT-SO-14 tambien en el modulo Examen medico (el EMNI ya trae la regla en su shell) */
+.pa-campo.exini-falta-campo { outline: 2px solid #dc3545; outline-offset: 2px; border-radius: 4px; }
 .pa-pe { display: flex; gap: 6px; }
 .exsec .pa:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
 /* 27-nov-2026 (Word SM): la respuesta normal de una prueba adicional (la del «Todo normal») va en verde, como en el EMNI */

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(titulo, pie, nss, ahora, auto, contenido)">
+<html lang="es" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(titulo, pie, nss, elaborado, auto, contenido)">
 <head>
     <meta charset="UTF-8">
     <!--
@@ -75,7 +75,7 @@
 </div>
 <table class="print-doc">
     <thead><tr><td>
-        <div class="print-hdr"><strong>SISTEMA MEDICO ONEST</strong><span th:text="'Impreso: ' + ${ahora}">Impreso</span></div>
+        <div class="print-hdr"><strong>SISTEMA MEDICO ONEST</strong><span th:text="'Elaborado: ' + ${elaborado}">Elaborado</span></div>
     </td></tr></thead>
     <tfoot><tr><td>
         <div class="print-ftr"><span th:text="${pie}">Portal Salud Personal</span><span th:text="'NSS ' + ${nss}">NSS</span></div>

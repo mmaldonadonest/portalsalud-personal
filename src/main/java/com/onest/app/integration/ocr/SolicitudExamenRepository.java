@@ -172,6 +172,22 @@ public class SolicitudExamenRepository {
                 dictamen, historicoId, id);
     }
 
+    /** Ultima solicitud FINALIZADA del NSS (la mas reciente por ID). */
+    public Optional<SolicitudExamen> ultimaFinalizadaPorNss(String nss) {
+        return jdbc.query("SELECT " + COLS + " FROM SERV_MED_EXAMEN_SOLICITUD WHERE NSS = ? AND ESTATUS = 'FINALIZADO'"
+                + " ORDER BY ID DESC FETCH FIRST 1 ROWS ONLY", MAPPER, nss).stream().findFirst();
+    }
+
+    /**
+     * 14-dic-2026 (usuario, opcion b): el medico volvio a finalizar el examen inicial de una solicitud ya finalizada.
+     * La solicitud toma el dictamen, el examen y la fecha de la ULTIMA finalizacion (asi la bandeja y el PDF dicen lo
+     * mismo). No toca NOTIFICADO_AT: a OCR no se le avisa (espera su respuesta, docs/ocr-segundo-aviso-implementacion-14dic.md).
+     */
+    public int actualizarDictamenFinalizada(long id, String dictamen, Long historicoId) {
+        return jdbc.update("UPDATE SERV_MED_EXAMEN_SOLICITUD SET DICTAMEN = ?, FECHA_EXAMEN = SYSTIMESTAMP, HISTORICO_ID = ?,"
+                + " UPDATED_AT = SYSTIMESTAMP WHERE ID = ? AND ESTATUS = 'FINALIZADO'", dictamen, historicoId, id);
+    }
+
     public int cancelar(long id, String motivo) {
         return jdbc.update("UPDATE SERV_MED_EXAMEN_SOLICITUD SET ESTATUS = 'CANCELADO', MOTIVO_CANCEL = ?, CANCELADO_AT = SYSTIMESTAMP,"
                 + " UPDATED_AT = SYSTIMESTAMP WHERE ID = ? AND ESTATUS IN ('PENDIENTE','EN_CAPTURA')", motivo, id);
@@ -181,6 +197,15 @@ public class SolicitudExamenRepository {
     public int caducarVencidas() {
         return jdbc.update("UPDATE SERV_MED_EXAMEN_SOLICITUD SET ESTATUS = 'CANCELADO', MOTIVO_CANCEL = 'CADUCIDAD',"
                 + " CANCELADO_AT = SYSTIMESTAMP, UPDATED_AT = SYSTIMESTAMP WHERE ESTATUS IN ('PENDIENTE','EN_CAPTURA') AND CADUCA < TRUNC(SYSDATE)");
+    }
+
+    /**
+     * 9-dic-2026: «No acudió». La solicitud regresa a PENDIENTE y se libera del medico (usuario 9-dic: si siguiera
+     * en captura seria responsabilidad de SM). Sigue viva: OCR decide si la cancela; si no, caduca sola.
+     */
+    public int regresarAPendiente(long id) {
+        return jdbc.update("UPDATE SERV_MED_EXAMEN_SOLICITUD SET ESTATUS = 'PENDIENTE', ATENDIDO_POR = NULL, ATENDIDO_AT = NULL,"
+                + " UPDATED_AT = SYSTIMESTAMP WHERE ID = ? AND ESTATUS IN ('PENDIENTE','EN_CAPTURA')", id);
     }
 
     public int marcarNotificada(long id) {
@@ -207,6 +232,48 @@ public class SolicitudExamenRepository {
             jdbc.query("SELECT " + COLS_LLEGADA + " FROM SERV_MED_EXAMEN_SOLICITUD WHERE ID IN (" + huecos + ")"
                     + " AND (LLEGADA_AT IS NOT NULL OR LLEGADA_QUITADA_AT IS NOT NULL)", MAPPER_LLEGADA, parte.toArray())
                     .forEach(l -> res.put(l.solicitudId(), l));
+        }
+        return res;
+    }
+
+    /**
+     * 11-dic-2026 (usuario): nombres con que llego cada NSS en TODAS las solicitudes (cualquier estatus, sin el
+     * filtro de la pantalla), para marcar en rojo un NSS que trae personas distintas. Pares {NSS, nombre completo}.
+     */
+    public List<String[]> nombresPorNss(java.util.Collection<String> nss) {
+        List<String[]> res = new java.util.ArrayList<>();
+        List<String> todos = nss.stream().filter(x -> x != null && !x.isBlank()).map(String::trim).distinct().toList();
+        for (int i = 0; i < todos.size(); i += 900) {
+            List<String> parte = todos.subList(i, Math.min(i + 900, todos.size()));
+            String huecos = String.join(",", java.util.Collections.nCopies(parte.size(), "?"));
+            jdbc.query("SELECT NSS, TRIM(NOMBRE || ' ' || APELLIDO_PATERNO || ' ' || APELLIDO_MATERNO) NOMBRE_COMPLETO"
+                    + " FROM SERV_MED_EXAMEN_SOLICITUD WHERE NSS IN (" + huecos + ")",
+                    (rs, n) -> new String[] {rs.getString("NSS"), rs.getString("NOMBRE_COMPLETO")}, parte.toArray())
+                    .forEach(res::add);
+        }
+        return res;
+    }
+
+    /**
+     * 15-dic-2026 (usuario): solicitudes VIVAS (Pendiente o En captura) de esos NSS, en TODAS las solicitudes (sin el
+     * filtro de la pantalla), para marcar en amarillo el NSS que OCR mando mas de una vez. {NSS, ID, CUENTA, CREATED_AT}.
+     */
+    public List<String[]> activasPorNss(java.util.Collection<String> nss) {
+        List<String[]> res = new java.util.ArrayList<>();
+        List<String> todos = nss.stream().filter(x -> x != null && !x.isBlank()).map(String::trim).distinct().toList();
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm");
+        for (int i = 0; i < todos.size(); i += 900) {
+            List<String> parte = todos.subList(i, Math.min(i + 900, todos.size()));
+            String huecos = String.join(",", java.util.Collections.nCopies(parte.size(), "?"));
+            List<Object> params = new java.util.ArrayList<>(parte);
+            params.add(SolicitudExamen.PENDIENTE);
+            params.add(SolicitudExamen.EN_CAPTURA);
+            jdbc.query("SELECT NSS, ID, CUENTA, CREATED_AT FROM SERV_MED_EXAMEN_SOLICITUD WHERE NSS IN (" + huecos + ")"
+                    + " AND ESTATUS IN (?, ?) ORDER BY CREATED_AT",
+                    (rs, n) -> new String[] {rs.getString("NSS"), String.valueOf(rs.getLong("ID")), rs.getString("CUENTA"),
+                            rs.getTimestamp("CREATED_AT") == null ? "" : rs.getTimestamp("CREATED_AT").toLocalDateTime().format(f)},
+                    params.toArray())
+                    .forEach(res::add);
         }
         return res;
     }

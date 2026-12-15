@@ -423,7 +423,7 @@ public class CargaExcelService {
 
     /** Tipos de archivo que se pueden elegir en la pantalla (nombre del enum + nombre del layout). */
     public static List<Map<String, String>> tipos() {
-        return java.util.Arrays.stream(LayoutNss.values())
+        return LayoutNss.activos().stream()
                 .map(l -> Map.of("clave", l.name(), "nombre", l.hoja())).toList();
     }
 
@@ -431,11 +431,16 @@ public class CargaExcelService {
         if (tipo == null || tipo.isBlank()) {
             throw new IllegalArgumentException("Elige el tipo de archivo que vas a cargar");
         }
+        LayoutNss l;
         try {
-            return LayoutNss.valueOf(tipo.trim());
+            l = LayoutNss.valueOf(tipo.trim());
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Tipo de archivo desconocido: " + tipo);
         }
+        if (!l.activo()) {
+            throw new IllegalArgumentException("El tipo de archivo «" + l.hoja() + "» todavía no está disponible");
+        }
+        return l;
     }
 
     private static void exigirXlsx(MultipartFile f, String que) {

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Comparativo de predios: EMLE, Excel WMS y WS SSO</title>
+<style>
+  body { font-family: "Segoe UI", Arial, sans-serif; background: #fff; color: #1f2937; margin: 32px; font-size: 14px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #6b7280; margin-bottom: 20px; }
+  .fuentes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .fuente { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px 14px; }
+  .fuente b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .fuente span { color: #6b7280; font-size: 13px; }
+  .resumen { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tarjeta { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 16px; min-width: 150px; }
+  .tarjeta .n { font-size: 24px; font-weight: 700; }
+  .filtros { margin-bottom: 12px; }
+  .filtros button { border: 1px solid #d1d5db; background: #fff; border-radius: 6px; padding: 5px 12px; margin-right: 6px; cursor: pointer; font-size: 13px; }
+  .filtros button.activo { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
+  table { border-collapse: collapse; width: 100%; }
+  th { background: #1e3a8a; color: #fff; text-align: left; padding: 8px 10px; font-weight: 600; position: sticky; top: 0; }
+  td { border-bottom: 1px solid #e5e7eb; padding: 7px 10px; vertical-align: top; }
+  .igual { background: #dcfce7; color: #166534; border-radius: 4px; padding: 1px 6px; font-weight: 600; }
+  .parecido { background: #fef3c7; color: #92400e; border-radius: 4px; padding: 1px 6px; font-weight: 600; }
+  .falta { color: #9ca3af; }
+  .cuentas { color: #6b7280; font-size: 12px; display: block; margin-top: 2px; }
+  .id { color: #6b7280; font-size: 12px; }
+  .estado { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .e3 { color: #166534; } .e2 { color: #92400e; } .e1 { color: #b91c1c; }
+  .nota { color: #6b7280; font-size: 12px; }
+  .leyenda { margin-top: 18px; color: #6b7280; font-size: 12px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<h1>Comparativo de predios</h1>
+<div class="sub">Portal Salud · 7-dic-2026 · tres orígenes, emparejados por nombre igual o parecido</div>
+
+<div class="fuentes">
+  <div class="fuente"><b>EMLE</b><span>Lista de 14 predios enviada por EMLE.</span></div>
+  <div class="fuente"><b>Excel WMS</b><span>Predios-1.xlsx: 14 predios con sus cuentas (enfoque WMS, ambientes ONE1/ONE2).</span></div>
+  <div class="fuente"><b>WS SSO</b><span>ords/sso/predios/predios: 23 predios con id P01–P23 (consultado 7-dic-2026).</span></div>
+</div>
+
+<div class="resumen">
+  <div class="tarjeta"><div class="n">30</div>predios distintos</div>
+  <div class="tarjeta"><div class="n e3">6</div>en los 3 orígenes</div>
+  <div class="tarjeta"><div class="n e2">8</div>en 2 orígenes</div>
+  <div class="tarjeta"><div class="n e1">16</div>en un solo origen</div>
+</div>
+
+<div class="filtros">
+  <button class="activo" data-f="todos">Todos</button>
+  <button data-f="3">En los 3</button>
+  <button data-f="2">En 2</button>
+  <button data-f="1">En uno solo</button>
+</div>
+
+<table>
+  <thead>
+    <tr><th>#</th><th>EMLE</th><th>Excel WMS (cuentas)</th><th>WS SSO</th><th>Está en</th><th>Observación</th></tr>
+  </thead>
+  <tbody>
+    <tr data-n="3"><td>1</td><td><span class="igual">ATIZAPAN</span></td><td><span class="igual">Atizapan</span><span class="cuentas">Clarins 2</span></td><td><span class="igual">Atizapan</span> <span class="id">P14</span></td><td class="estado e3">3 de 3</td><td></td></tr>
+    <tr data-n="3"><td>2</td><td><span class="igual">MACRO I</span></td><td><span class="igual">M1</span><span class="cuentas">Puig, Charlote, Derma, Milwaukee, Planeta, WK</span></td><td><span class="igual">Macro 1</span> <span class="id">P01</span></td><td class="estado e3">3 de 3</td><td class="nota">M1 = Macro I (confirmado 7-dic).</td></tr>
+    <tr data-n="3"><td>3</td><td><span class="igual">MACRO II</span></td><td><span class="igual">M2</span><span class="cuentas">Martí, Unilever Civac, Unilever POP, Univeler Civac 2, 5.1 Tactical, Adolfo Dominguez, Adolfo Ecommerce, Ancon, Coopspirit, LevSports, Madden, Piagui, Royal Canin, Ryobi</span></td><td><span class="igual">Macro 2</span> <span class="id">P06</span></td><td class="estado e3">3 de 3</td><td class="nota">M2 = Macro II (confirmado 7-dic).</td></tr>
+    <tr data-n="3"><td>4</td><td><span class="igual">TOLUCA</span></td><td><span class="igual">TOLUCA</span><span class="cuentas">Habers, Habers Telas, Unilever Lerma</span></td><td><span class="igual">Toluca</span> <span class="id">P07</span></td><td class="estado e3">3 de 3</td><td></td></tr>
+    <tr data-n="3"><td>5</td><td><span class="igual">TULTIPARK</span></td><td><span class="igual">Tultipark</span><span class="cuentas">CARTERS, Hisense</span></td><td><span class="igual">Tultipark</span> <span class="id">P08</span></td><td class="estado e3">3 de 3</td><td></td></tr>
+    <tr data-n="3"><td>6</td><td><span class="parecido">U TEPALCAPA</span></td><td><span class="igual">Tepalcapa</span><span class="cuentas">Unilever Tepalcapa</span></td><td><span class="igual">Tepalcapa</span> <span class="id">P09</span></td><td class="estado e3">3 de 3</td><td class="nota">EMLE le antepone «U».</td></tr>
+
+    <tr data-n="2"><td>7</td><td class="falta">—</td><td><span class="parecido">Agaves</span><span class="cuentas">Hisense WP</span></td><td><span class="parecido">Agave Nave 3</span> <span class="id">P19</span><br><span class="parecido">Agave Nave 4</span> <span class="id">P20</span></td><td class="estado e2">2 de 3</td><td class="nota">En el WS son dos naves; el Excel no dice cuál.</td></tr>
+    <tr data-n="2"><td>8</td><td class="falta">—</td><td><span class="igual">HUEHUETOCA</span><span class="cuentas">Mikels</span></td><td><span class="igual">Huehuetoca</span> <span class="id">P23</span></td><td class="estado e2">2 de 3</td><td class="nota">Su cuenta es «Mikels», que en EMLE es predio (renglón 20).</td></tr>
+    <tr data-n="2"><td>9</td><td class="falta">—</td><td><span class="igual">Monterrey</span><span class="cuentas">Constelation Brand</span></td><td><span class="igual">Monterrey</span> <span class="id">P16</span></td><td class="estado e2">2 de 3</td><td></td></tr>
+    <tr data-n="2"><td>10</td><td class="falta">—</td><td><span class="parecido">Morelos</span><span class="cuentas">Unilever Morelos</span></td><td><span class="parecido">Unilever Morelos</span> <span class="id">P12</span></td><td class="estado e2">2 de 3</td><td class="nota">En el WS el predio se llama como la cuenta del Excel.</td></tr>
+    <tr data-n="2"><td>11</td><td class="falta">—</td><td><span class="parecido">Tultipark2</span><span class="cuentas">Hisense</span></td><td><span class="parecido">Tultipark II</span> <span class="id">P17</span></td><td class="estado e2">2 de 3</td><td class="nota">Hisense aparece también en Tultipark.</td></tr>
+    <tr data-n="2"><td>12</td><td><span class="parecido">Z VALLEJO</span></td><td class="falta">—</td><td><span class="parecido">Vallejo</span> <span class="id">P03</span></td><td class="estado e2">2 de 3</td><td class="nota">EMLE le antepone «Z».</td></tr>
+    <tr data-n="2"><td>13</td><td class="falta">—</td><td><span class="igual">Wilson</span><span class="cuentas">Wilson</span></td><td><span class="igual">Wilson</span> <span class="id">P22</span></td><td class="estado e2">2 de 3</td><td></td></tr>
+    <tr data-n="2"><td>14</td><td><span class="igual">WORLD PARK</span></td><td class="falta">—</td><td><span class="igual">World Park</span> <span class="id">P18</span></td><td class="estado e2">2 de 3</td><td></td></tr>
+
+    <tr data-n="1"><td>15</td><td>AIFA</td><td class="falta">—</td><td class="falta">—</td><td class="estado e1">Solo EMLE</td><td></td></tr>
+    <tr data-n="1"><td>16</td><td>CHARCON</td><td class="falta">—</td><td class="falta">—</td><td class="estado e1">Solo EMLE</td><td></td></tr>
+    <tr data-n="1"><td>17</td><td>FORANEO</td><td class="falta">—</td><td class="falta">—</td><td class="estado e1">Solo EMLE</td><td></td></tr>
+    <tr data-n="1"><td>18</td><td>MERCURIO</td><td class="falta">—</td><td class="falta">—</td><td class="estado e1">Solo EMLE</td><td class="nota">En la bandeja EMNI «MERCURIO» llega como cuenta (biométrico).</td></tr>
+    <tr data-n="1"><td>19</td><td>SIGLO XXI</td><td class="falta">—</td><td class="falta">—</td><td class="estado e1">Solo EMLE</td><td></td></tr>
+    <tr data-n="1"><td>20</td><td>MIKELS</td><td class="falta">— <span class="cuentas">(viene como cuenta de Huehuetoca)</span></td><td class="falta">—</td><td class="estado e1">Solo EMLE</td><td class="nota">Ver renglón 8.</td></tr>
+    <tr data-n="1"><td>21</td><td class="falta">—</td><td>Tráfico<span class="cuentas">Fandeli, JBL, Rheem, Sig Combibloc</span></td><td class="falta">—</td><td class="estado e1">Solo Excel WMS</td><td></td></tr>
+    <tr data-n="1"><td>22</td><td class="falta">—</td><td>Wilson Tultipark 3<span class="cuentas">Wilson Tultipark 3</span></td><td class="falta">—</td><td class="estado e1">Solo Excel WMS</td><td></td></tr>
+    <tr data-n="1"><td>23</td><td class="falta">—</td><td class="falta">—</td><td>Celaya <span class="id">P10</span></td><td class="estado e1">Solo WS</td><td></td></tr>
+    <tr data-n="1"><td>24</td><td class="falta">—</td><td class="falta">—</td><td>Guadalajara <span class="id">P11</span></td><td class="estado e1">Solo WS</td><td></td></tr>
+    <tr data-n="1"><td>25</td><td class="falta">—</td><td class="falta">—</td><td>Irapuato <span class="id">P04</span></td><td class="estado e1">Solo WS</td><td></td></tr>
+    <tr data-n="1"><td>26</td><td class="falta">—</td><td class="falta">—</td><td>Lago <span class="id">P02</span></td><td class="estado e1">Solo WS</td><td></td></tr>
+    <tr data-n="1"><td>27</td><td class="falta">—</td><td class="falta">—</td><td>Lomas Verdes <span class="id">P13</span></td><td class="estado e1">Solo WS</td><td></td></tr>
+    <tr data-n="1"><td>28</td><td class="falta">—</td><td class="falta">—</td><td>Macro 3 <span class="id">P05</span></td><td class="estado e1">Solo WS</td><td></td></tr>
+    <tr data-n="1"><td>29</td><td class="falta">—</td><td class="falta">—</td><td>San Martin Obispo <span class="id">P15</span></td><td class="estado e1">Solo WS</td><td class="nota">El catálogo actual del portal tiene «SMO»; no se sabe si es el mismo.</td></tr>
+    <tr data-n="1"><td>30</td><td class="falta">—</td><td class="falta">—</td><td>Tlalnepantla <span class="id">P21</span></td><td class="estado e1">Solo WS</td><td></td></tr>
+  </tbody>
+</table>
+
+<div class="leyenda">
+  <span class="igual">Igual</span> mismo nombre (sin importar mayúsculas o acentos), o equivalencia confirmada.
+  &nbsp; <span class="parecido">Parecido</span> el nombre se parece pero no es idéntico; falta confirmar que sea el mismo predio.
+  &nbsp; <span class="falta">—</span> no viene en ese origen.<br>
+  Fuera de los tres orígenes: el catálogo actual del portal (SERV_MED_PREDIO, 17) además tiene FLORA, SMO y SIN DATO.
+</div>
+
+<script>
+  document.querySelectorAll('.filtros button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.filtros button').forEach(function (x) { x.classList.remove('activo'); });
+      b.classList.add('activo');
+      var f = b.getAttribute('data-f');
+      document.querySelectorAll('tbody tr').forEach(function (tr) {
+        tr.style.display = (f === 'todos' || tr.getAttribute('data-n') === f) ? '' : 'none';
+      });
+    });
+  });
+</script>
+</body>
+</html>

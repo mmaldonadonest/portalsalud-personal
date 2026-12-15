@@ -14,6 +14,7 @@
     <style>
         .opciones { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 6px 0; }
         .firmas.tres { grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+        .firmas.cuatro { grid-template-columns: repeat(4, 1fr); gap: 18px; }
     </style>
 </head>
 <body th:with="d=${detalle}, e=${empleado}, motivo=${pase['MOTIVO'] ?: ''}, regresa=${pase['REGRESA'] ?: ''},
@@ -70,7 +71,8 @@
                                    + ' · ' + ${pase['CIERRE_OBS']} + ' (registrado el ' + ${pase['CIERRE_AT']} + ')'"></span>
     </div>
 
-    <div class="firmas tres">
+    <!-- 15-dic-2026 (SM): las 4 firmas en un renglon, «Elaboró» con el mismo formato que las demas -->
+    <div class="firmas cuatro">
         <div th:replace="~{fragments/formato-impreso :: firmaVacia('Firma Responsable de la cuenta', '')}"></div>
         <!-- firma que el trabajador dio en la consulta, si la hay -->
         <div class="firma">
@@ -79,9 +81,8 @@
             <div class="sub" th:text="${nombreTrabajador}">Nombre</div>
         </div>
         <div th:replace="~{fragments/formato-impreso :: firmaMedico(${medico}, 'Firma Salud Ocupacional')}"></div>
+        <div th:replace="~{fragments/formato-impreso :: firmaElaboro}"></div>
     </div>
-
-    <div th:replace="~{fragments/formato-impreso :: elaboro}"></div>
 </div>
 <script th:if="${auto}">window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 400); });</script>
 </body>

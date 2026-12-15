@@ -24,12 +24,15 @@ public final class VisibilidadTipo {
     // Clave = nombre de grupo, de seccion o de campo (SECCION.CAMPO); valor = tipos donde NO va.
     // FT-SO-18 no trae Plan y FT-SO-19 no trae Diagnostico: se respeta el formato (decision 16-oct).
     private static final Map<String, Set<String>> OCULTAR = Map.ofEntries(
-            Map.entry("Antecedentes laborales (resumen)", CORTOS),
+            // 11-dic-2026 (usuario, opcion b): el Especial (5) tampoco lleva el grupo «Antecedentes laborales»
+            // (resumen + puesto inicial y actual); SM no sabia por que le salia. El grupo se oculta solo
+            // porque se ocultan sus dos secciones (clasesGrupo).
+            Map.entry("Antecedentes laborales (resumen)", Set.of("2", "3", "4", "5", "6", "8")),
             // "Otros datos" del modulo: solo los piden el FT-SO-04 y el FT-SO-19
             Map.entry("Trabajos previos", CORTOS),
             Map.entry("Contactos de emergencia", CORTOS),
             // bloques propios de cada formato (5 Especial ve todo)
-            Map.entry("Puesto inicial y actual", Set.of("1", "3", "4", "7")),
+            Map.entry("Puesto inicial y actual", Set.of("1", "3", "4", "5", "7")),
             Map.entry("TAG.EXM_TURNO_SALIDA", Set.of("1", "2", "3", "4", "7", "8")),
             Map.entry("TAG.EXM_ANTIGUEDAD", Set.of("1", "2", "3", "4", "7", "8")),
             Map.entry("TAG.EXM_MOTIVO_SALIDA", Set.of("1", "2", "3", "4", "7", "8")),

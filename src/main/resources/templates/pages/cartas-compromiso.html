@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/app :: layout(~{::title}, ~{:: cartasContent}, ~{::th:block[@id='pageScripts']}, ~{::th:block[@id='pageStyles']})}">
+<head>
+    <title>Cartas compromiso | Portal Salud Personal</title>
+</head>
+<body>
+
+<!--/*
+  15-dic-2026 (respuestas de SM 1 a / 2 No / 3 Si; decisiones del usuario): seguimiento de la carta compromiso
+  FT-SO-25. Entran solo los examenes con la carta marcada «Sí, lo requiere». Aqui se corrige la Fecha de
+  cumplimiento (un solo dato con la del examen) y se registra si cumplio. «No cumplió» por ahora solo se registra.
+  Datos: CartaCompromisoController (/api/cartas-compromiso).
+*/-->
+<th:block id="pageStyles">
+    <style>
+        .cc-filtros .btn.activo { background: var(--bs-primary, #0d6efd); color: #fff; border-color: transparent; }
+        .cc-cond { max-width: 320px; white-space: pre-line; }
+        .cc-cond.corta { max-height: 3.2em; overflow: hidden; }
+        .cc-fecha { max-width: 150px; }
+        .cc-nota { min-width: 180px; }
+        .cc-res { min-height: 1em; }
+    </style>
+</th:block>
+
+<th:block th:fragment="cartasContent">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <div>
+            <ol class="breadcrumb fs-sm mb-1">
+                <li class="breadcrumb-item"><a th:href="@{/home}" href="/home">Dashboard</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Cartas compromiso</li>
+            </ol>
+            <h4 class="main-title mb-0">Seguimiento de cartas compromiso (FT-SO-25)</h4>
+        </div>
+    </div>
+
+    <div class="alert alert-info fs-sm" role="alert">
+        <i class="ri-information-line me-1"></i>
+        Aparecen los exámenes cerrados con la carta compromiso marcada <strong>«Sí, lo requiere»</strong>.
+        La <strong>Fecha de cumplimiento</strong> es la misma que se captura en el examen: si la cambias aquí, también
+        cambia en el examen. Cuando llegue la fecha, registra si <strong>cumplió</strong> o <strong>no cumplió</strong>.
+    </div>
+
+    <input type="hidden" id="ccCsrf" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+    <div class="card card-one">
+        <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
+            <div class="cc-filtros d-flex flex-wrap gap-1" id="ccFiltros">
+                <button type="button" class="btn btn-sm btn-outline-secondary activo" data-estado="">Todas <span class="badge bg-light text-dark" data-cuenta=""></span></button>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-estado="VENCIDA">Vencidas sin verificar <span class="badge bg-light text-dark" data-cuenta="VENCIDA"></span></button>
+                <button type="button" class="btn btn-sm btn-outline-warning" data-estado="SIN_FECHA">Sin fecha <span class="badge bg-light text-dark" data-cuenta="SIN_FECHA"></span></button>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-estado="EN_PLAZO">En plazo <span class="badge bg-light text-dark" data-cuenta="EN_PLAZO"></span></button>
+                <button type="button" class="btn btn-sm btn-outline-success" data-estado="CUMPLIO">Cumplió <span class="badge bg-light text-dark" data-cuenta="CUMPLIO"></span></button>
+                <button type="button" class="btn btn-sm btn-outline-dark" data-estado="NO_CUMPLIO">No cumplió <span class="badge bg-light text-dark" data-cuenta="NO_CUMPLIO"></span></button>
+            </div>
+            <input type="search" id="ccBuscar" class="form-control form-control-sm" style="max-width: 260px;"
+                   placeholder="Buscar NSS, nombre o cuenta">
+        </div>
+        <div class="card-body">
+            <div id="ccEstado" class="fs-12 text-muted mb-2"></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 fs-sm">
+                    <thead class="thead-onest">
+                        <tr>
+                            <th>Estado</th>
+                            <th>Persona</th>
+                            <th>Examen</th>
+                            <th>Condición a cumplir</th>
+                            <th>Fecha de cumplimiento</th>
+                            <th>Verificación</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ccFilas"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</th:block>
+
+<th:block id="pageScripts">
+    <script>
+        (function () {
+            var TIPOS = { '1': 'Admisión', '2': 'Periódico', '3': 'Cambio de puesto', '4': 'Post incapacidad', '5': 'Especial',
+                          '6': 'Egreso', '7': 'Inicial mantenimiento', '8': 'Periódico mantenimiento' };
+            var DICTAMENES = { 'apto': 'Apto', 'no_apto': 'No apto', 'apto_condicionado': 'Apto condicionado',
+                               'apto_restringido': 'Apto restringido', 'pendiente_estudios': 'Pendiente estudios' };
+            var ESTADOS = {
+                VENCIDA: ['bg-danger', 'Vencida sin verificar'],
+                SIN_FECHA: ['bg-warning text-dark', 'Sin fecha'],
+                EN_PLAZO: ['bg-primary', 'En plazo'],
+                CUMPLIO: ['bg-success', 'Cumplió'],
+                NO_CUMPLIO: ['bg-dark', 'No cumplió']
+            };
+            var datos = [];
+            var filtro = '';
+
+            function esc(v) {
+                if (v === null || v === undefined) { return ''; }
+                return String(v).replace(/[&<>"']/g, function (c) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+                });
+            }
+            function fechaMx(iso) {
+                if (!iso) { return ''; }
+                var p = String(iso).substring(0, 10).split('-');
+                return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+            }
+            function fechaHoraMx(iso) {
+                if (!iso) { return ''; }
+                return fechaMx(iso) + ' ' + String(iso).substring(11, 16);
+            }
+            function csrf(body) {
+                var h = document.getElementById('ccCsrf');
+                if (h && h.name) { body.append(h.name, h.value); }
+                return body;
+            }
+
+            async function cargar() {
+                var estado = document.getElementById('ccEstado');
+                estado.textContent = 'Cargando...';
+                try {
+                    var r = await fetch(contextPath + 'api/cartas-compromiso');
+                    if (!r.ok) {
+                        estado.textContent = 'Error al consultar (HTTP ' + r.status + '): ' + (await r.text());
+                        return;
+                    }
+                    datos = await r.json();
+                    pintar();
+                } catch (e) {
+                    estado.textContent = 'Error de red al consultar las cartas.';
+                }
+            }
+
+            function pintar() {
+                var q = document.getElementById('ccBuscar').value.trim().toUpperCase();
+                var cuentas = { '': datos.length };
+                datos.forEach(function (c) { cuentas[c.estado] = (cuentas[c.estado] || 0) + 1; });
+                document.querySelectorAll('[data-cuenta]').forEach(function (b) {
+                    b.textContent = cuentas[b.getAttribute('data-cuenta')] || 0;
+                });
+                var lista = datos.filter(function (c) {
+                    if (filtro && c.estado !== filtro) { return false; }
+                    if (!q) { return true; }
+                    return [c.nss, c.nombre, c.cuenta].some(function (x) { return x && String(x).toUpperCase().indexOf(q) >= 0; });
+                });
+                var tbody = document.getElementById('ccFilas');
+                tbody.innerHTML = '';
+                if (!lista.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Sin cartas.</td></tr>';
+                }
+                lista.forEach(function (c) { tbody.appendChild(fila(c)); });
+                document.getElementById('ccEstado').textContent = lista.length + ' de ' + datos.length + ' carta(s).';
+            }
+
+            function fila(c) {
+                var tr = document.createElement('tr');
+                var est = ESTADOS[c.estado] || ['bg-secondary', c.estado];
+                var dias = '';
+                if (c.estado === 'EN_PLAZO' && c.diasRestantes !== null) {
+                    dias = c.diasRestantes === 0 ? 'vence hoy' : 'faltan ' + c.diasRestantes + ' día(s)';
+                } else if (c.estado === 'VENCIDA' && c.diasRestantes !== null) {
+                    dias = 'venció hace ' + (-c.diasRestantes) + ' día(s)';
+                }
+                var cond = c.condicion && c.condicion.trim() ? c.condicion : '';
+                var verif = '';
+                if (c.cumplio) {
+                    verif = '<div class="fs-xs text-muted">Registró ' + esc(c.verificoPor) + ' · ' + esc(fechaHoraMx(c.verificoAt)) + '</div>';
+                }
+                tr.innerHTML =
+                    '<td><span class="badge ' + est[0] + '">' + esc(est[1]) + '</span>'
+                        + (dias ? '<div class="fs-xs text-muted mt-1">' + esc(dias) + '</div>' : '') + '</td>'
+                    + '<td><div class="fw-semibold">' + esc(c.nombre || '(sin nombre en biométrico)') + '</div>'
+                        + '<div class="fs-xs text-muted">NSS ' + esc(c.nss) + (c.cuenta ? ' · ' + esc(c.cuenta) : '') + '</div>'
+                        + (c.puesto ? '<div class="fs-xs text-muted">' + esc(c.puesto) + '</div>' : '') + '</td>'
+                    + '<td><div>' + esc(fechaMx(c.fechaExamen)) + '</div>'
+                        + '<div class="fs-xs text-muted">' + esc(TIPOS[c.tipoExamen] || (c.origen === 'INICIAL' ? 'Examen inicial' : 'Examen médico'))
+                        + (c.dictamen ? ' · ' + esc(DICTAMENES[c.dictamen] || c.dictamen) : '') + '</div>'
+                        + (c.medico ? '<div class="fs-xs text-muted">' + esc(c.medico) + '</div>' : '') + '</td>'
+                    + '<td><div class="cc-cond corta" title="Clic para ver completo">' + (cond ? esc(cond) : '<span class="text-muted">(sin condición capturada)</span>') + '</div></td>'
+                    + '<td><div class="d-flex gap-1 align-items-center">'
+                        + '<input type="date" class="form-control form-control-sm cc-fecha" value="' + esc(c.fechaCumplimiento || '') + '">'
+                        + '<button type="button" class="btn btn-sm btn-outline-primary cc-guardar-fecha" title="Guardar fecha"><i class="ri-save-line"></i></button>'
+                        + '</div>'
+                        + (c.fechaFuente === 'MODULO' ? '<div class="fs-xs text-muted">corregida aquí</div>' : '')
+                        + '<div class="cc-res fs-xs"></div></td>'
+                    + '<td><div class="d-flex flex-wrap gap-1 mb-1">'
+                        + '<button type="button" class="btn btn-sm ' + (c.cumplio === 'S' ? 'btn-success' : 'btn-outline-success') + '" data-cumplio="S">Cumplió</button>'
+                        + '<button type="button" class="btn btn-sm ' + (c.cumplio === 'N' ? 'btn-dark' : 'btn-outline-dark') + '" data-cumplio="N">No cumplió</button>'
+                        + (c.cumplio ? '<button type="button" class="btn btn-sm btn-link p-0 ms-1" data-cumplio="">Quitar</button>' : '')
+                        + '</div>'
+                        + '<input type="text" class="form-control form-control-sm cc-nota" maxlength="500" placeholder="Nota (opcional)" value="' + esc(c.nota || '') + '">'
+                        + verif + '<div class="cc-res fs-xs"></div></td>';
+                var celdaCond = tr.querySelector('.cc-cond');
+                celdaCond.addEventListener('click', function () { celdaCond.classList.toggle('corta'); });
+                tr.querySelector('.cc-guardar-fecha').addEventListener('click', function (ev) {
+                    guardarFecha(c, tr, ev.currentTarget);
+                });
+                tr.querySelectorAll('[data-cumplio]').forEach(function (b) {
+                    b.addEventListener('click', function () { verificar(c, tr, b); });
+                });
+                return tr;
+            }
+
+            function aviso(el, texto, error) {
+                el.textContent = texto;
+                el.className = 'cc-res fs-xs ' + (error ? 'text-danger' : 'text-success');
+            }
+
+            async function enviar(url, body, btn, res, c) {
+                btn.disabled = true;
+                try {
+                    var r = await fetch(contextPath + url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: csrf(body).toString()
+                    });
+                    if (!r.ok) {
+                        aviso(res, await r.text() || ('Error HTTP ' + r.status), true);
+                        btn.disabled = false;
+                        return;
+                    }
+                    var nueva = await r.json();
+                    var i = datos.indexOf(c);
+                    if (i >= 0) { datos[i] = nueva; }
+                    pintar();
+                } catch (e) {
+                    aviso(res, 'Error de red al guardar.', true);
+                    btn.disabled = false;
+                }
+            }
+
+            function guardarFecha(c, tr, btn) {
+                var inp = tr.querySelector('.cc-fecha');
+                var res = inp.closest('td').querySelector('.cc-res');
+                if (!inp.value) { aviso(res, 'Captura la fecha.', true); inp.focus(); return; }
+                var body = new URLSearchParams();
+                body.append('nss', c.nss);
+                body.append('fechaExamen', c.fechaExamen);
+                body.append('fechaCumplimiento', inp.value);
+                enviar('api/cartas-compromiso/fecha', body, btn, res, c);
+            }
+
+            function verificar(c, tr, btn) {
+                var v = btn.getAttribute('data-cumplio');
+                var nota = tr.querySelector('.cc-nota');
+                var res = nota.closest('td').querySelector('.cc-res');
+                if (v === 'N' && !window.confirm('¿Registrar que NO cumplió la carta compromiso?')) { return; }
+                if (v === '' && !window.confirm('¿Quitar la verificación de esta carta?')) { return; }
+                var body = new URLSearchParams();
+                body.append('nss', c.nss);
+                body.append('fechaExamen', c.fechaExamen);
+                body.append('cumplio', v);
+                body.append('nota', nota.value);
+                enviar('api/cartas-compromiso/verificacion', body, btn, res, c);
+            }
+
+            document.querySelectorAll('#ccFiltros [data-estado]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    filtro = b.getAttribute('data-estado');
+                    document.querySelectorAll('#ccFiltros [data-estado]').forEach(function (x) { x.classList.toggle('activo', x === b); });
+                    pintar();
+                });
+            });
+            document.getElementById('ccBuscar').addEventListener('input', pintar);
+            cargar();
+        })();
+    </script>
+</th:block>
+</body>
+</html>

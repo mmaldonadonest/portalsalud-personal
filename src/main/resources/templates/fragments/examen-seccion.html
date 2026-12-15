@@ -65,6 +65,18 @@
             .exsec .exini-chips { display: flex; flex-wrap: wrap; gap: 6px; }
             .exsec .exini-chips .btn { color: #111; font-size: .85rem; }
             .exsec .exini-chips .btn.activo { background: #0057A8; border-color: #0057A8; color: #fff; }
+            /* 11-dic-2026: dictamen con los colores del EMNI (examen-inicial-shell.html) */
+            .exsec .exini-dictamen .btn { font-size: 1rem; padding: 10px 18px; border-width: 2px; font-weight: 600; }
+            .exsec .exini-dictamen .r-apto { border-color: #2B9138; color: #2B9138; }
+            .exsec .exini-dictamen .r-cond { border-color: #B54708; color: #B54708; }
+            .exsec .exini-dictamen .r-rest { border-color: #0057A8; color: #0057A8; }
+            .exsec .exini-dictamen .r-noapto { border-color: #B42318; color: #B42318; }
+            .exsec .exini-dictamen .r-pend { border-color: #6B4FA0; color: #6B4FA0; }
+            .exsec .exini-dictamen .r-apto.activo { background: #2B9138; border-color: #2B9138; color: #fff; }
+            .exsec .exini-dictamen .r-cond.activo { background: #B54708; border-color: #B54708; color: #fff; }
+            .exsec .exini-dictamen .r-rest.activo { background: #0057A8; border-color: #0057A8; color: #fff; }
+            .exsec .exini-dictamen .r-noapto.activo { background: #B42318; border-color: #B42318; color: #fff; }
+            .exsec .exini-dictamen .r-pend.activo { background: #6B4FA0; border-color: #6B4FA0; color: #fff; }
             .exsec .exini-okno { display: flex; gap: 6px; align-items: center; }
             .exsec .exini-okno-btns .btn { min-width: 44px; padding: 3px 8px; font-size: .85rem; color: #111; }
             .exsec .exini-okno-btns .btn.activo-ok { background: #2B9138; border-color: #2B9138; color: #fff; }
@@ -253,14 +265,18 @@
         </th:block>
         <!--/* 5-dic-2026 (usuario): «Carta compromiso» (chips Si/No) en Pruebas adicionales; misma bandera que la
              casilla del dictamen */-->
-        <th:block th:each="it : ${items}" th:if="${it.type == 'CARTA' and seccion == T(com.onest.app.catalog.examen.service.PruebasAdicionales).SECCION}">
-            <th:block th:replace="~{fragments/pruebas-adicionales :: carta(${it})}"></th:block>
+        <!--/* 11-dic-2026 (usuario: «esa seccion de dictamen debe ser igual en todos los examenes»): en el Resultado del
+             examen tambien va este mismo bloque y ARRIBA del dictamen, como lo pinta el EMNI (antes era una casilla /
+             botones sueltos debajo del dictamen). */-->
+        <th:block th:each="it : ${items}" th:if="${it.type == 'CARTA'}">
+            <th:block th:replace="~{fragments/pruebas-adicionales :: carta(${it}, ${items.^[type == 'CARTA_FECHA']})}"></th:block>
         </th:block>
         <div class="row g-3" th:unless="${seccion == 'Inmunizaciones' or seccion == 'Dientes' or seccion == 'Antecedentes de la incapacidad' or seccion == T(com.onest.app.catalog.examen.service.Osteomuscular).SECCION
                                          or seccion == T(com.onest.app.catalog.examen.service.PruebasAdicionales).SECCION}">
             <!-- la pregunta de pension (SINO_TEXTO) es larga: va a todo el ancho -->
-            <div th:each="it : ${items}" th:unless="${it.type == 'OCULTO'}"
-                 th:class="${it.type == 'SINO_TEXTO' or it.fieldName == 'TAG.EXM_NOTA_EXPLORACION'} ? 'col-12' : 'col-md-6'"
+            <div th:each="it : ${items}" th:unless="${it.type == 'OCULTO' or it.type == 'CARTA' or it.type == 'CARTA_FECHA'}"
+                 th:class="${it.type == 'SINO_TEXTO' or it.fieldName == 'TAG.EXM_NOTA_EXPLORACION' or it.type == 'RESULTADO' or it.type == 'FTSO31'
+                                  or it.fieldName == 'SERV_MED_RESULTADO_EXAMEN.OBSERVACIONES'} ? 'col-12' : 'col-md-6'"
                  th:classappend="${T(com.onest.app.catalog.examen.service.VisibilidadTipo).clases(it.fieldName)}">
                 <label class="form-label mb-1" th:unless="${it.type == 'CARTA'}" th:text="${it.label}">Campo</label>
 
@@ -357,15 +373,50 @@
                 <input th:if="${it.type == 'DATE'}" type="date" class="form-control form-control-sm"
                        th:name="${it.fieldName}" th:value="${it.value}">
 
-                <!-- 5-dic-2026 (usuario): «Requiere carta compromiso» junto al dictamen. Misma bandera que los chips
-                     de Pruebas adicionales (el hidden lleva el mismo name = mismo tag). Con Sí se habilita imprimir la
-                     carta FT-SO-25 aunque sea apto; cartaCheck() la sincroniza y refresca el botón. -->
-                <div th:if="${it.type == 'CARTA'}" class="carta-flag-wrap form-check">
-                    <input type="hidden" class="carta-flag" data-opcional th:name="${it.fieldName}" th:value="${it.value}">
-                    <input class="form-check-input carta-check" type="checkbox" th:id="${'cartaChk_' + #strings.replace(it.fieldName, '.', '_')}"
-                           th:checked="${it.value == 'SI'}" onchange="cartaCheck(this);">
-                    <label class="form-check-label" th:for="${'cartaChk_' + #strings.replace(it.fieldName, '.', '_')}">
-                        Requiere carta compromiso (FT-SO-25)</label>
+                <!--/* CARTA (FT-SO-25 ¿Lo requiere?): desde el 11-dic se pinta arriba con pruebas-adicionales :: carta,
+                     igual que el EMNI; aqui ya no entra (th:unless del renglon). */-->
+
+                <!--/* 11-dic-2026 (usuario): FT-SO-31 como el EMNI: «¿Desea emitir...?» Sí / N/A y con Sí se despliega la
+                     captura. La respuesta se guarda con el examen (TAG.EXM_FTSO31_EMITIR, opcional). La captura NO lleva
+                     name (no va con el guardado del examen): «Expedir e imprimir» la manda al POST de siempre
+                     (/api/nss/examen/certificacion), que guarda una expedicion nueva y abre el formato. */-->
+                <div th:if="${it.type == 'FTSO31'}" class="ex-ftso31"
+                     th:with="ft=${ftso31 != null ? ftso31 : T(java.util.Map).of()}, emitir=${it.value ?: ''}">
+                    <div class="exini-chips">
+                        <input type="hidden" th:name="${it.fieldName}" th:value="${emitir}" data-opcional>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" th:classappend="${emitir == 'SI'} ? 'activo' : ''"
+                                data-val="SI" onclick="exIniChip(this); exFtso31Toggle(this);">Sí</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" th:classappend="${emitir == 'NA'} ? 'activo' : ''"
+                                data-val="NA" onclick="exIniChip(this); exFtso31Toggle(this);">N/A</button>
+                    </div>
+                    <div class="ex-ftso31-captura mt-2 p-2 border rounded bg-white" th:classappend="${emitir == 'SI'} ? '' : 'd-none'">
+                        <p class="fs-sm text-muted mb-2">Marca la aptitud de cada tipo de trabajo. En «Apto condicionado» especifica la condición.
+                            «Expedir e imprimir» lo guarda con fecha de hoy y vigencia de 1 año.
+                            <span th:if="${ft['EXPEDICION'] != null}" th:text="|Prellenado con el último expedido (${ft['EXPEDICION']}).|"></span></p>
+                        <div class="mb-2 pb-2 border-bottom" th:each="t, st : ${ftso31Trabajos}"
+                             th:with="ap=${ft['APTITUD_' + st.index] ?: ''}">
+                            <div class="fw-semibold fs-sm mb-1" th:text="${t}">TRABAJO</div>
+                            <div class="exini-chips">
+                                <input type="hidden" class="ft31-apt" th:attr="data-i=${st.index}" th:value="${ap}" data-opcional>
+                                <button type="button" th:each="o : ${ {{'APTO','Apto'},{'NO_APTO','No apto'},{'CONDICIONADO','Apto condicionado'},{'NO_APLICA','No aplica'}} }"
+                                        class="btn btn-sm btn-outline-secondary" th:classappend="${ap == o[0]} ? 'activo' : ''"
+                                        th:attr="data-val=${o[0]}" th:text="${o[1]}" onclick="exIniChip(this);">op</button>
+                            </div>
+                            <input type="text" class="form-control form-control-sm mt-1 ft31-esp" th:attr="data-i=${st.index}"
+                                   th:value="${ft['ESPECIFICAR_' + st.index]}" placeholder="Especificar (solo si es Apto condicionado)">
+                        </div>
+                        <label class="fs-sm">Centro de trabajo (CEDIS / cuenta)</label>
+                        <input type="text" class="form-control form-control-sm ft31-centro" th:value="${ftso31Centro}">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                            <button type="button" class="btn btn-sm btn-primary" onclick="exFtso31Expedir(this);">
+                                <i class="ri-award-line me-1"></i>Expedir e imprimir (FT-SO-31)
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exAbrirCertificacion();">
+                                <i class="ri-history-line me-1"></i>Ver dictámenes anteriores
+                            </button>
+                        </div>
+                        <div class="ex-ftso31-res fs-sm mt-1"></div>
+                    </div>
                 </div>
 
                 <!-- Diagnostico actual (29-oct-2026): editable; el buscador ICD agrega claves al final sin borrar lo
@@ -394,21 +445,31 @@
                 <small th:if="${it.fieldName == 'TAG.EXM_NOTA_EXPLORACION'}" class="text-muted ex-nota-cuenta"
                        th:text="|${#strings.isEmpty(it.value) ? 0 : #strings.arraySplit(#strings.trim(it.value), ' ').length} de 100 palabras|">0 de 100 palabras</small>
 
-                <!-- data-guardado = dictamen en BD: la carta FT-SO-25 se habilita solo cuando el elegido ya esta guardado -->
-                <select th:if="${it.type == 'RESULTADO'}" class="form-select form-select-sm" th:name="${it.fieldName}"
-                        th:attr="data-guardado=${it.value}" onchange="exCartaVisible(this); exObsDictamen(this);">
-                    <option value="">Seleccionar</option>
-                    <option value="apto" th:selected="${it.value == 'apto'}">Apto</option>
-                    <option value="no_apto" th:selected="${it.value == 'no_apto'}">No apto</option>
-                    <option value="apto_condicionado" th:selected="${it.value == 'apto_condicionado'}">Apto condicionado</option>
-                    <option value="apto_restringido" th:selected="${it.value == 'apto_restringido'}">Apto restringido</option>
-                </select>
-                <!-- Examen inicial (tipo 1): dictamen de solo lectura; el CSS de examen-shell.html bloquea el
-                     select con la clase tipo-1 del acordeon y el servidor rechaza el cambio (16-oct-2026) -->
+                <!--/* 11-dic-2026 (usuario): dictamen con los botones de color del EMNI (antes lista). Mismo name y mismos
+                     valores: lo guardado, el impreso, las graficas y el aviso a OCR no cambian. El hidden (input.ex-dictamen)
+                     hace las veces del select: data-guardado = dictamen en BD. Clic en el activo lo quita (= «Seleccionar»).
+                     «Pendiente»: solo el periodico (tipo 2) lo puede elegir, como «Pendiente laboratorio» (11-dic, SM); es la
+                     misma marca que el «Pendiente estudios» del EMNI (ExamenService.etiquetaPendiente). En los demas tipos lo
+                     oculta el CSS de examen-shell.html salvo que ya sea el dictamen guardado; el nombre lo ajusta
+                     exAplicarTipo si cambian el tipo sin recargar. */-->
+                <div th:if="${it.type == 'RESULTADO'}" class="ex-dictamen-campo">
+                <div class="exini-chips exini-dictamen">
+                    <input type="hidden" class="ex-dictamen" th:name="${it.fieldName}" th:value="${it.value}"
+                           th:attr="data-guardado=${it.value}">
+                    <!--/* 14-dic-2026 (SM): Apto y No apto juntos, al inicio (igual en el EMNI, examen-inicial-shell.html) */-->
+                    <button type="button" class="btn r-apto" th:classappend="${it.value == 'apto'} ? 'activo' : ''" data-val="apto" onclick="exIniChip(this); exDictamenCambio(this);"><i class="ri-checkbox-circle-line"></i> Apto</button>
+                    <button type="button" class="btn r-noapto" th:classappend="${it.value == 'no_apto'} ? 'activo' : ''" data-val="no_apto" onclick="exIniChip(this); exDictamenCambio(this);"><i class="ri-close-circle-line"></i> No apto</button>
+                    <button type="button" class="btn r-cond" th:classappend="${it.value == 'apto_condicionado'} ? 'activo' : ''" data-val="apto_condicionado" onclick="exIniChip(this); exDictamenCambio(this);"><i class="ri-error-warning-line"></i> Apto condicionado</button>
+                    <button type="button" class="btn r-rest" th:classappend="${it.value == 'apto_restringido'} ? 'activo' : ''" data-val="apto_restringido" onclick="exIniChip(this); exDictamenCambio(this);"><i class="ri-forbid-line"></i> Apto restringido</button>
+                    <button type="button" class="btn r-pend op-pend" th:classappend="${it.value == 'pendiente_estudios'} ? 'activo' : ''" data-val="pendiente_estudios" onclick="exIniChip(this); exDictamenCambio(this);"><i class="ri-time-line"></i> <span class="op-pend-txt"
+                            th:text="${T(com.onest.app.catalog.examen.service.ExamenService).etiquetaPendiente(tipoExamen)}">Pendiente laboratorio</span></button>
+                </div>
+                <!-- Examen inicial (tipo 1): dictamen de solo lectura; el CSS de examen-shell.html bloquea los
+                     botones con la clase tipo-1 del acordeon y el servidor rechaza el cambio (16-oct-2026) -->
                 <!-- FT-SO-25 Carta compromiso. 5-dic-2026 (usuario): «que salga siempre», sin condiciones: el boton se
                      ve y se habilita con cualquier dictamen y no exige guardar. Imprime la carta con los datos del
-                     examen. El cuadrito «Requiere carta compromiso» solo deja registrado si se ocupa. -->
-                <div th:if="${it.type == 'RESULTADO'}" class="ex-carta mt-2">
+                     examen. «Requiere carta compromiso» solo deja registrado si se ocupa. -->
+                <div class="ex-carta mt-2">
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <button type="button" class="btn btn-sm btn-primary ex-carta-btn" onclick="exImprimirCarta(this);">
                             <i class="ri-printer-line me-1"></i>Imprimir carta compromiso (FT-SO-25)
@@ -417,15 +478,11 @@
                     </div>
                     <div class="ex-carta-res fs-sm mt-1"></div>
                 </div>
-                <!-- FT-SO-31 Dictamen de certificacion (20-oct-2026, formato "opcional": solo si el cliente lo pide) -->
-                <div th:if="${it.type == 'RESULTADO'}" class="mt-2">
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="exAbrirCertificacion();">
-                        <i class="ri-award-line me-1"></i>Dictamen de certificación (FT-SO-31)
-                    </button>
-                    <span class="fs-sm text-muted ms-1">Solo si el cliente lo pide.</span>
-                </div>
-                <div th:if="${it.type == 'RESULTADO'}" class="aviso-dictamen-inicial fs-sm mt-1">
+                <!--/* FT-SO-31 (20-oct-2026, formato "opcional": solo si el cliente lo pide): desde el 11-dic es la pregunta
+                     Sí / N/A al final de esta seccion (item FTSO31), como el EMNI */-->
+                <div class="aviso-dictamen-inicial fs-sm mt-1">
                     <i class="ri-lock-line"></i> Examen inicial: el dictamen es de solo lectura (se definió al finalizar el examen inicial).
+                </div>
                 </div>
             </div>
         </div>

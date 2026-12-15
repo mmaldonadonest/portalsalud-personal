@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dudas: requerimientos vs Excel de morbilidad 2026</title>
+<style>
+  :root { --tinta: #1f2933; --suave: #52606d; --linea: #d9e2ec; --fondo-tabla: #f5f7fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ffffff; color: var(--tinta); font: 15px/1.5 "Segoe UI", Arial, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 40px 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--tinta); }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  p.sub { color: var(--suave); margin: 0 0 20px; }
+  .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 20px 0; }
+  .caja { border: 1px solid var(--linea); border-radius: 8px; padding: 12px 14px; }
+  .caja b { display: block; font-size: 24px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; }
+  th, td { border: 1px solid var(--linea); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--fondo-tabla); font-size: 13px; }
+  td.n { white-space: nowrap; font-weight: 600; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .ok { background: #e3f9e5; color: #0e5e1f; }
+  .inc { background: #fff3c4; color: #8a5a00; }
+  .falta { background: #e6f0ff; color: #1d4ed8; }
+  .preg { border: 1px solid var(--linea); border-left: 4px solid #8a5a00; border-radius: 6px; padding: 10px 14px; margin: 10px 0; }
+  .preg .id { font-weight: 700; margin-right: 6px; }
+  .preg .datos { color: var(--suave); font-size: 13px; margin-top: 4px; }
+  .resp { margin-top: 8px; font-size: 14px; }
+  .resp span { display: inline-block; margin-right: 18px; }
+  .resp span::before { content: ""; display: inline-block; width: 13px; height: 13px; border: 1.5px solid var(--tinta); border-radius: 2px; margin-right: 6px; vertical-align: -2px; }
+  code { background: var(--fondo-tabla); padding: 0 4px; border-radius: 3px; }
+  ul { margin: 6px 0; }
+  @media print { h2 { break-after: avoid; } .preg { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Requerimientos vs Excel de morbilidad 2026</h1>
+  <p class="sub">Portal Salud · 4 de noviembre de 2026 · Revisión de los requerimientos del Control de cambios contra los reportes que
+    llena Servicio Médico en los 12 predios. Cada pregunta se contesta marcando una opción.</p>
+
+  <div class="resumen">
+    <div class="caja"><b>12 predios</b>AIFA, Atizapark, Diageo, M1, M2, Mercurio, Mikels-UT-Flora, Siglo, Toluca, Tultipark, WP y Zara</div>
+    <div class="caja"><b>96 reportes</b>Del 1 Atenciones al 8 Maternidad, de enero a junio de 2026</div>
+    <div class="caja"><b>12 cuadran</b>Requerimientos que los datos confirman tal cual</div>
+    <div class="caja"><b>34 preguntas</b>Incongruencias o datos que los requerimientos no contemplan</div>
+  </div>
+
+  <p>Las columnas de cada reporte son <b>idénticas en los 12 predios</b>, así que los catálogos salen de un solo formato. Las cifras son
+    renglones con nombre, sin contar los totales del Excel. Los números de Cambio, Error y Pendiente son los del archivo
+    <code>control-de-cambios-portal-salud-29oct.xlsx</code>.</p>
+  <p><span class="tag ok">Cuadra</span> el dato confirma el requerimiento · <span class="tag inc">Incongruencia</span> el dato contradice o
+    complica el requerimiento · <span class="tag falta">No contemplado</span> el Excel lo trae y ningún requerimiento lo menciona.</p>
+
+  <!-- ===================================================================== -->
+  <h2>1. Atenciones</h2>
+  <table>
+    <tr><th>Requerimiento</th><th>Lo que dicen los datos</th><th>Veredicto</th></tr>
+    <tr><td class="n">Cambio #15<br>Ramo y causa</td>
+      <td>El Excel trae <b>4 ramos</b>: Enf. general (9,624), Seguimiento salud (1,606), Pase de salida (1,185) y RT (154). Trae
+        <b>26 causas</b>, las mismas en los 12 predios. El requerimiento dice que Servicio Médico debe mandar el catálogo de causas,
+        pero ya está en las columnas del Excel.</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Cambio #16<br>Pase de salida</td>
+      <td>En el Excel «Pase de salida» <b>es uno de los 4 ramos</b>, no un documento aparte. 987 de sus 1,186 atenciones (83%) llevan
+        la causa «Vacuna / método PF / seg. salud».</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+  </table>
+  <div class="preg"><span class="id">A1.</span>El catálogo de causas de Atenciones, ¿son las 26 causas que ya traen las columnas del Excel?
+    <div class="datos">Ácido péptica, Alergia/intoxicación, Bucodental, Circulatorio, Curación… hasta Cervical/dorsal/lumbar. Si es Sí,
+      ya no hace falta esperar el catálogo (Cambio #15).</div>
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">A2.</span>¿Qué es el «pase de salida»?
+    <div class="datos">En el Excel es un ramo de la atención (1,185 renglones). El Cambio #16 lo trata como un documento que se genera junto
+      con el pase de medicamento.</div>
+    <div class="resp"><span>a) Un ramo de la atención</span><span>b) Un documento que se imprime</span><span>c) Las dos cosas</span></div></div>
+
+  <!-- ===================================================================== -->
+  <h2>2. Antidoping</h2>
+  <table>
+    <tr><th>Requerimiento</th><th>Lo que dicen los datos</th><th>Veredicto</th></tr>
+    <tr><td class="n">Error #17<br>Conclusión vs Estatus</td>
+      <td>En el Excel <b>Conclusión</b> y <b>Status</b> son dos columnas distintas. En el portal hay <b>un solo campo</b>
+        «Status / conclusión» que mezcla las dos listas (N/A, CAPA, Laborando, Recaída, No interesado/Baja, No contratado, Baja/No aplica).
+        Esa mezcla es la causa probable del error. En el Excel, 60 de los 62 positivos con baja sí concuerdan.</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Cambio #19<br>Resultado y luego sustancias</td>
+      <td>El Excel marca primero Positivo o Negativo y después las sustancias. Hay positivos con dos o más: COC + THC (6), AMF + MET (5).</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">Cambio #20<br>Dos pruebas</td>
+      <td>5 renglones marcan Antidoping y Alcoholemia juntos, pero tienen <b>un solo resultado</b>: no se sabe cuál prueba dio cuál. Confirma
+        que cada prueba necesita su propio resultado.</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">Cambio #21<br>CAPA → Tratamiento aplicado</td>
+      <td>En el Excel CAPA no es un campo: es <b>una opción de Conclusión</b> (2 casos, los dos Laborando).</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Cambio #18<br>Alcoholimetría</td>
+      <td>Los valores se capturan en unidades distintas: 0.0099, 0.025, 0.19 y también 295. El 0.01 está como negativo, mientras que
+        0.0099 y 0.00225 están como positivos.</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">—<br>Motivo de la prueba</td>
+      <td>El portal tiene «Razón de la prueba»: Aleatoria, Periódico u Otro. En el Excel el motivo se escribe en Observaciones: Aleatorio (211),
+        Periódico (151), Ingreso (135), EMNI (65), Incidente (24), SDPA (21).</td>
+      <td><span class="tag falta">No contemplado</span></td></tr>
+  </table>
+  <div class="preg"><span class="id">D1.</span>¿Conclusión y Estatus se separan en dos campos, como en el Excel?
+    <div class="datos">Hoy el portal los junta en «Status / conclusión» (Error #17).</div>
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">D2.</span>¿La Conclusión define el Estatus así: «No contratado» y «No interesado / Baja» → <b>Baja / No contratado</b>;
+    «N/A» y «CAPA» → <b>Laborando</b>?
+    <div class="datos">Lo cumplen 60 de los 62 positivos con baja. No lo cumplen: 4 negativos con conclusión de baja, 5 negativos con N/A y estatus
+      Baja, y 5 positivos con N/A (3 Baja, 2 Laborando).</div>
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">D3.</span>Si el resultado es Negativo, ¿la Conclusión siempre es N/A?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">D4.</span>Una Recaída, ¿siempre termina en Baja?
+    <div class="datos">Hay 1 caso en el Excel y es Baja.</div>
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">D5.</span>«Tratamiento aplicado» (Cambio #21), ¿qué es?
+    <div class="resp"><span>a) El nuevo nombre de la opción CAPA dentro de Conclusión</span><span>b) Un campo de texto nuevo, aparte</span></div></div>
+  <div class="preg"><span class="id">D6.</span>¿En qué unidad se captura la alcoholimetría?
+    <div class="datos">En el Excel aparecen 0.0099, 0.025, 0.19 y 295.</div>
+    <div class="resp"><span>a) % de alcohol (BAC)</span><span>b) g/L</span><span>c) mg/dL</span></div></div>
+  <div class="preg"><span class="id">D7.</span>¿Hay un valor fijo de alcoholimetría a partir del cual el resultado es Positivo?
+    <div class="resp"><span>Sí, desde: ________</span><span>No</span></div></div>
+  <div class="preg"><span class="id">D8.</span>¿Se agregan «Ingreso» e «Incidente» al motivo de la prueba (hoy: Aleatoria, Periódico, Otro)?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+
+  <!-- ===================================================================== -->
+  <h2>3. Maternidad</h2>
+  <table>
+    <tr><th>Requerimiento</th><th>Lo que dicen los datos</th><th>Veredicto</th></tr>
+    <tr><td class="n">Cambio #23<br>FUM y cálculos</td>
+      <td>Los 70 registros traen FUM y las fechas probables (parto, incapacidad prenatal, reinicio) y la lactancia de 180 días. En 5 registros la
+        columna FUM dice «TERMINO» en lugar de la fecha: se pierde la FUM al terminar el embarazo. En el portal la FUM se conserva.</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">Cambio #25<br>Estatus como catálogo</td>
+      <td>Además de los 6 estatus del requerimiento aparecen <b>LABORANDO</b> (9) y <b>LABORANDO EMB</b> (5). Los demás: Baja 20, Laborando
+        embarazada 14, Incapacidad 8, Término 5, Lactancia 5, Aborto 4.</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Cambio #26<br>Fotografía opcional</td>
+      <td>En los 12 predios <b>no hay ninguna foto</b>: 14 celdas con error <code>#VALUE!</code>, 3 con «NO» y el resto vacías.</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">—<br>Correo de aviso</td>
+      <td>Los 70 registros llevan la <b>fecha del correo de aviso</b> de embarazo, de lactancia y de término de lactancia.</td>
+      <td><span class="tag falta">No contemplado</span></td></tr>
+    <tr><td class="n">—<br>Incapacidad de maternidad</td>
+      <td>El Excel de maternidad trae inicio, término y folio de la incapacidad. La misma incapacidad va otra vez en el reporte de Incapacidades
+        con ramo MAT (20 renglones). En el portal Maternidad solo tiene «Incapacidad (referencia)».</td>
+      <td><span class="tag falta">No contemplado</span></td></tr>
+  </table>
+  <div class="preg"><span class="id">M1.</span>«LABORANDO» (sin embarazo), ¿es un séptimo estatus? Por ejemplo, ya regresó y ya terminó la lactancia.
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">M2.</span>«LABORANDO EMB», ¿es lo mismo que «LABORANDO EMBARAZADA»?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">M3.</span>¿Qué fotografía se adjunta en Maternidad?
+    <div class="resp"><span>a) De la trabajadora</span><span>b) De un documento (ultrasonido, incapacidad)</span><span>c) Cualquiera de las dos</span></div></div>
+  <div class="preg"><span class="id">M4.</span>¿El portal debe guardar la fecha del correo de aviso de embarazo, lactancia y término de lactancia?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">M5.</span>¿El portal debe enviar ese correo de aviso por sí mismo?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">M6.</span>¿La incapacidad de maternidad se captura una sola vez en Incapacidades (ramo MAT) y Maternidad la toma de ahí?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+
+  <!-- ===================================================================== -->
+  <h2>4. Accidentes (riesgo de trabajo)</h2>
+  <table>
+    <tr><th>Requerimiento</th><th>Lo que dicen los datos</th><th>Veredicto</th></tr>
+    <tr><td class="n">Cambio #28<br>Estatus de calificación</td>
+      <td>El catálogo cuadra: Calificado 99, Improcedente 53, Pendiente 41, Baja inconcluso 18. El Excel lleva además un <b>segundo estatus, el
+        estado del caso</b> (Pendiente / Concluido / Baja), y a veces no concuerda con el primero: 6 Pendiente + Concluido y 3 Calificado + Pendiente.</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Cambio #29<br>Costo con SDI</td>
+      <td>El costo sale de las <b>fechas de inicio y alta del ST2</b>. El portal no tiene esas fechas, solo «Días de incapacidad».</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Error #19<br>Fecha del accidente</td>
+      <td>El Excel no tiene «fecha del accidente», solo las fechas del ST2 y la «fecha para calificación». La validación del portal aplica a un campo
+        que el Excel no trae.</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">—<br>Causa RT y Dx IMSS</td>
+      <td>El catálogo de causa es idéntico al del portal: accidente vial, agresión, caída, golpe, herida, lesión ergonómica y otro. Dx IMSS
+        equivale a Diagnóstico.</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">—<br>Fecha para calificación y documento subido</td>
+      <td>El Excel trae «Fecha para calificación» (a veces con texto: «NO HAY», «PENDIENTE») y «Documento subido en FZ» (Sí 139, No 36).</td>
+      <td><span class="tag falta">No contemplado</span></td></tr>
+  </table>
+  <div class="preg"><span class="id">R1.</span>¿Se agrega el estado del caso (Pendiente / Concluido / Baja), además del estatus de calificación?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">R2.</span>¿Se agregan la fecha de inicio y la fecha de alta del ST2, para que el costo se calcule como en el Excel (Cambio #29)?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">R3.</span>¿Se agrega la fecha para calificación?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">R4.</span>¿Se agrega «Documento subido» (Sí o No)?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+
+  <!-- ===================================================================== -->
+  <h2>5. Incapacidades</h2>
+  <table>
+    <tr><th>Requerimiento</th><th>Lo que dicen los datos</th><th>Veredicto</th></tr>
+    <tr><td class="n">Cambio #31<br>Término</td>
+      <td>1,784 de 1,785 renglones cumplen <b>término = inicio + días − 1</b> en los 12 predios. La excepción es Mercurio, renglón 78.</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">Cambio #32<br>Folio con máscara</td>
+      <td><b>1,769 de 1,785 (99.1%)</b> son 2 letras + 6 números. Hay 16 distintos (ver pregunta I1).</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">Cambio #32<br>Folio sin repetir</td>
+      <td>Solo 2 folios repetidos, los dos en Toluca. <code>UW713238</code> está en <b>dos personas distintas</b> (renglones 25 y 26).
+        <code>PG629693</code> está dos veces en la misma persona (renglones 119 y 120).</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">Cambio #33<br>Costo por ramo</td>
+      <td>Ramos: EG 1,076, RT2 404, RT1 285, MAT 20. El portal tiene además «Enfermedad profesional», que no existe en ningún Excel.</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Cambio #37<br>Subsecuente pegada</td>
+      <td>992 de 1,022 subsecuentes (97%) empiezan al día siguiente del término de la anterior. 30 tienen días sin cubrir o se enciman.</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">—<br>Tipo de incapacidad</td>
+      <td>Se escribe de 8 formas: S (1,023), I (595), INICIAL (100), SUB (54), MAT (8), 5 (2), RI (1), UNICA (1).</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Pendiente #13<br>Causa</td>
+      <td>En el <b>52%</b> de los renglones la columna CAUSA solo repite el ramo (EG, RT1, RT2, «Enfermedad general»). En los demás es texto libre:
+        caída, accidente vial, en moto.</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Cambio #39<br>Alta</td>
+      <td>Alta ingreso a la operación: No 1,478, Sí 307.</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">—<br>ST7</td>
+      <td>El Excel trae <b>ST7</b> (Sí 658, No 1,124). El portal trae <b>ST2</b>.</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Cambio #41<br>Rubro Interna</td>
+      <td>La Interna va en hojas aparte («AIFA INT», «M1 INT»…, 142 renglones) y <b>no lleva folio</b>, como dice el requerimiento. El costo es
+        salario × días al 100%, pero en 6 casos dice «CGS al 60%» y aun así se cobra al 100%. Trae también «Inicio labores» y una columna
+        «Colocar: EVR / HX / Otro».</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+  </table>
+  <div class="preg"><span class="id">I1.</span>Los 16 folios que no son 2 letras + 6 números, ¿son errores de captura?
+    <div class="datos">AIFA: MM4584515, MT34975, OX63824, OX64865, OX6519845, QOP722837, UN0976964 · M1: SC9309917 · M2: B909339 ·
+      Mercurio: «PZ 277043», SI13843 · Siglo: RZ5339001, GV2264864 · Toluca: PG8763 · WP: RW07874 · Zara: RZ5353902.
+      Esta pregunta sustituye al Pendiente #12, que solo tenía los de AIFA.</div>
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">I2.</span>El folio UW713238 en dos personas distintas de Toluca, ¿es un error de captura?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">I3.</span>¿El tipo de incapacidad queda solo como Inicial o Subsecuente?
+    <div class="datos">Hoy se escribe I, S, INICIAL, SUB, MAT, UNICA, RI o 5.</div>
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">I4.</span>«MAT», ¿es un tipo de incapacidad aparte, o basta con el ramo Maternidad?
+    <div class="resp"><span>a) Tipo aparte</span><span>b) Basta con el ramo</span></div></div>
+  <div class="preg"><span class="id">I5.</span>¿Puede haber días sin cubrir entre una incapacidad y su subsecuente?
+    <div class="datos">Si es No, el portal propone la fecha de la subsecuente = término anterior + 1 y avisa si no coincide.</div>
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">I6.</span>¿Se agrega «Causa» como campo aparte del ramo (Pendiente #13)?
+    <div class="datos">En la mitad de los renglones hoy solo repite el ramo.</div>
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">I7.</span>En Incapacidades, ¿qué documento se registra?
+    <div class="resp"><span>a) ST7, como el Excel</span><span>b) ST2, como el portal</span><span>c) Los dos</span></div></div>
+  <div class="preg"><span class="id">I8.</span>El ramo «Enfermedad profesional» del portal, que no está en el Excel, ¿se quita?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">I9.</span>Interna: ¿CGS es con goce de sueldo y SGS sin goce (costo 0)?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">I10.</span>Interna con «CGS al 60%», ¿se cobra al 60%?
+    <div class="datos">En el Excel esos 6 casos se cobran al 100%.</div>
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">I11.</span>Interna: ¿se necesita en el portal la columna «Colocar» (EVR / HX / Otro)?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+
+  <!-- ===================================================================== -->
+  <h2>6. Examen médico y pretest</h2>
+  <table>
+    <tr><th>Requerimiento</th><th>Lo que dicen los datos</th><th>Veredicto</th></tr>
+    <tr><td class="n">Cambio #7<br>Comparativo EM vs pretest</td>
+      <td>En el Excel el pretest va en el reporte de <b>Nuevo ingreso</b>, con Tipo de examen = PRETEST (3,045) contra EMNI (4,017). El comparativo
+        se puede armar también con el histórico. Solo hacen pretest AIFA (1,515), Zara (1,320), WP (164), M2 (41) y Mikels-UT-Flora (6). Los
+        otros 7 predios no tienen ninguno.</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+    <tr><td class="n">Cambio #8<br>Pretest en Histórico E.M.</td>
+      <td>En el Excel el pretest <b>lleva dictamen</b>: Condicionado 1,982, Apto 561, No apto 501. El Pretest del portal es un cuestionario sin
+        dictamen.</td>
+      <td><span class="tag inc">Incongruencia</span></td></tr>
+    <tr><td class="n">Cambio #3<br>Catálogo de diagnósticos (post incapacidad)</td>
+      <td><b>212 diagnósticos distintos en 277 exámenes</b>, todos en texto libre. El más común es «SDPA» (18). Confirma que hace falta el catálogo.</td>
+      <td><span class="tag ok">Cuadra</span></td></tr>
+  </table>
+  <div class="preg"><span class="id">E1.</span>¿El pretest lleva dictamen (Apto, No apto, Condicionado), como en el Excel?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">E2.</span>¿Es correcto que solo AIFA, Zara, WP, M2 y Mikels-UT-Flora hagan pretest?
+    <div class="resp"><span>Sí</span><span>No</span></div></div>
+  <div class="preg"><span class="id">E3.</span>En el comparativo, «exámenes médicos» son:
+    <div class="resp"><span>a) Solo nuevo ingreso (EMNI)</span><span>b) Todos: nuevo ingreso, periódico y post incapacidad</span></div></div>
+
+  <!-- ===================================================================== -->
+  <h2>Requerimientos que cuadran sin dudas</h2>
+  <ul>
+    <li>Antidoping #19 (resultado y luego varias sustancias) y #20 (dos pruebas, cada una con su resultado).</li>
+    <li>Maternidad #23 (FUM, fechas probables y lactancia de 180 días).</li>
+    <li>Accidentes: catálogo de causa RT y diagnóstico, iguales al portal. El Error #19 aplica a un campo propio del portal.</li>
+    <li>Incapacidades #31 (término = inicio + días − 1), #32 (máscara y folio sin repetir), #37 (subsecuente al día siguiente) y #39 (alta).</li>
+    <li>Examen médico #7 (el comparativo se puede armar con los datos) y #3 (catálogo de diagnósticos).</li>
+  </ul>
+  <p class="sub">Fuente: los reportes 1 a 8 de <code>Downloads\MORBILIDAD\MORBILIDAD 2026</code>, leídos sobre copias. Los originales no se
+    modificaron. Consumibles (9), NOM-035, CAPA, carnet y seguimiento especial no entran en esta revisión.</p>
+</main>
+</body>
+</html>

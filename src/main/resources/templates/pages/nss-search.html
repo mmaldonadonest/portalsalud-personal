@@ -18,6 +18,18 @@
         #nssModulesSub .nav-sub-link.active::before {
             background-color: #506fd9;
         }
+        /* 15-dic-2026: Diagnostico de Consulta (consulta-form.html). La lista de resultados flota sobre el formulario
+           en vez de empujarlo; vacia no se ve. Los elegidos tienen el alto de la caja anterior (3 renglones) y scroll. */
+        .consulta-icd-flota { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; z-index: 1050;
+            background: #fff; border: 1px solid #ced4da; border-radius: 6px; padding: 6px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .15); }
+        .consulta-icd-flota:empty { display: none; }
+        .consulta-dx-elegidos { height: 86px; overflow-y: auto; margin-top: 8px; padding: 4px 8px; cursor: text;
+            border: 1px solid #ced4da; border-radius: 6px; background: #f8f9fa; }
+        .consulta-dx-elegidos.is-invalid { border-color: #dc3545; }
+        .consulta-dx-chip { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 3px 0;
+            padding: 3px 8px; background: #eef4ff; border: 1px solid #c9dafc; border-radius: 5px; font-size: 13px; cursor: default; }
+        .consulta-dx-chip button { border: 0; background: none; padding: 0; color: #dc3545; line-height: 1; }
     </style>
 </th:block>
 
@@ -368,6 +380,69 @@
                     ', NSS ' + nss + ') disponible en una proxima entrega.';
             };
 
+            // 15-dic-2026: Diagnostico de Consulta en un solo lugar (consulta-form.html). El valor que se guarda sigue
+            // siendo el textarea oculto #diagnostico («CLAVE - NOMBRE CLAVE2 - NOMBRE2», lo arma addIcd); aqui solo se
+            // pinta como lista de elegidos con ✕ y la ✕ reescribe ese mismo valor sin la clave.
+            function dxConsultaPartes(valor) {
+                var v = String(valor || '').trim();
+                if (!v) { return []; }
+                return v.split(/\s+(?=[A-Z][0-9]{2}[0-9A-Z.]{0,4} - )/);
+            }
+            window.dxConsultaRender = function () {
+                var ta = document.getElementById('diagnostico');
+                var caja = document.getElementById('diagElegidos');
+                if (!ta || !caja) { return; }
+                var partes = dxConsultaPartes(ta.value);
+                caja.innerHTML = '';
+                caja.classList.remove('is-invalid');
+                if (!partes.length) {
+                    var vacio = document.createElement('div');
+                    vacio.className = 'text-muted fs-sm';
+                    vacio.textContent = 'Aquí aparecen los diagnósticos que elijas.';
+                    caja.appendChild(vacio);
+                    return;
+                }
+                partes.forEach(function (p, i) {
+                    var chip = document.createElement('div');
+                    chip.className = 'consulta-dx-chip';
+                    var txt = document.createElement('span');
+                    txt.textContent = p;
+                    var quitar = document.createElement('button');
+                    quitar.type = 'button';
+                    quitar.title = 'Quitar este diagnóstico';
+                    quitar.innerHTML = '<i class="ri-close-circle-line"></i>';
+                    quitar.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        var resto = dxConsultaPartes(ta.value);
+                        resto.splice(i, 1);
+                        ta.value = resto.join(' ');
+                        dxConsultaRender();
+                    });
+                    chip.appendChild(txt);
+                    chip.appendChild(quitar);
+                    caja.appendChild(chip);
+                });
+            };
+            // Clic en la caja de elegidos (fuera de una ✕): el cursor se va al buscador
+            window.dxConsultaEnfocar = function (e) {
+                if (e && e.target && e.target.closest && e.target.closest('button')) { return; }
+                var b = document.getElementById('icdConsult');
+                if (b) { b.focus(); }
+            };
+            // La lista flotante de Consulta se cierra al dar clic fuera de ella y de su buscador
+            document.addEventListener('click', function (e) {
+                var out = document.getElementById('icdResult');
+                if (!out || !out.innerHTML || !out.classList.contains('consulta-icd-flota')) { return; }
+                if (e.target.closest && (e.target.closest('#icdResult') || e.target.closest('#icdConsult')
+                        || e.target.closest('#icdConsultTodoBtn'))) { return; }
+                out.innerHTML = '';
+                resetIcdTodo(out);
+            });
+            // Al limpiar el formulario tras guardar (formEl.reset()) el textarea queda vacio: repintar la lista
+            document.addEventListener('reset', function (e) {
+                if (e.target && e.target.id === 'consultaAltaForm') { setTimeout(dxConsultaRender, 0); }
+            });
+
             // Busqueda ICD: inyecta los resultados bajo el input; addIcd los agrega al textarea
             // destino. Generico (ids por parametro, con default = el form de Consulta Medica)
             // para poder reusarse tambien desde el Diagnostico del Examen Medico sin duplicar
@@ -511,6 +586,35 @@
                 }, 300);
             };
 
+            // 10-dic-2026: ¿el diagnostico trae al menos una clave elegida del catalogo? addIcd la escribe como
+            // «CLAVE - NOMBRE» (icd-result.html: claveId + ' - ' + nombreClave), p. ej. «Z10.0 - EXAMEN DE SALUD...»
+            function dxTieneClave(texto) {
+                return /(^|\s)[A-Z][0-9]{2}[0-9A-Z.]{0,4} - \S/.test(String(texto || '').toUpperCase());
+            }
+            window.dxTieneClave = dxTieneClave;
+            // 10-dic-2026 (usuario): leyenda «requerido» debajo del buscador ICD cuando el candado no deja cerrar;
+            // se quita sola al elegir una clave (addIcd). Sirve en Examen medico y EMNI (mismo id examenIcdConsult)
+            function dxAviso(mostrar) {
+                var buscador = document.getElementById('examenIcdConsult');
+                if (!buscador) { return; }
+                var fila = buscador.closest('.d-flex') || buscador;
+                var aviso = document.getElementById('examenIcdAviso');
+                if (!mostrar) {
+                    if (aviso) { aviso.remove(); }
+                    buscador.classList.remove('is-invalid');
+                    return;
+                }
+                if (!aviso) {
+                    aviso = document.createElement('div');
+                    aviso.id = 'examenIcdAviso';
+                    aviso.className = 'text-danger fs-12 mt-1';
+                    aviso.innerHTML = '<i class="ri-error-warning-line me-1"></i>Requerido: elige al menos un diagnóstico del catálogo ICD (buscador o «Ver todo el catálogo»). Puedes escribir texto junto a la clave.';
+                    fila.insertAdjacentElement('afterend', aviso);
+                }
+                buscador.classList.add('is-invalid');
+            }
+            window.dxAviso = dxAviso;
+
             window.addIcd = function (btn) {
                 var text = btn.getAttribute('data-icd');
                 var out = btn.closest('[data-target]');
@@ -523,6 +627,8 @@
                     if (!yaEsta) {
                         ta.value = (ta.value ? ta.value + ' ' : '') + text;
                     }
+                    if (targetId === 'examenDiagnostico') { dxAviso(false); }
+                    if (targetId === 'diagnostico') { dxConsultaRender(); }
                 }
                 if (out) {
                     // el buscador de esta lista: el foco regresa ahi con el texto seleccionado, para
@@ -840,7 +946,7 @@
                         return;
                     }
                     if (osteoRequerido(fReq) && !fReq.areaAnatomica.value) {
-                        consultaFalta(fReq.areaAnatomica, 'Con fisioterapia o causa osteomuscular, elige el detalle en «Osteomuscular».');
+                        consultaFalta(fReq.areaAnatomica, 'Con fisioterapia o causa osteomuscular, elige el detalle en «Lesiones osteomusculares».');
                         return;
                     }
                 }
@@ -856,10 +962,12 @@
                     var faltan = [];
                     if (!fc.paseMotivo.value) { faltan.push(fc.paseMotivo); }
                     if (!fc.paseSalida.value) { faltan.push(fc.paseSalida); }
-                    [fc.paseMotivo, fc.paseSalida].forEach(function (el) { el.classList.toggle('is-invalid', faltan.indexOf(el) >= 0); });
+                    // 15-dic-2026 (SM): ¿Regresa? tambien es obligatorio en el pase
+                    if (!fc.paseRegresa.value) { faltan.push(fc.paseRegresa); }
+                    [fc.paseMotivo, fc.paseSalida, fc.paseRegresa].forEach(function (el) { el.classList.toggle('is-invalid', faltan.indexOf(el) >= 0); });
                     if (faltan.length) {
                         var res = document.getElementById('consultaGuardarResult');
-                        var msj = 'En el pase de salida el Motivo y la Hora de salida son obligatorios.';
+                        var msj = 'En el pase de salida el Motivo, la Hora de salida y ¿Regresa? son obligatorios.';
                         if (res) { res.className = 'fs-sm text-danger'; res.textContent = msj; }
                         status.textContent = msj;
                         faltan[0].focus();
@@ -1169,7 +1277,8 @@
             function exCartaAplica(v) { return v === 'apto_condicionado' || v === 'apto_restringido' || cartaFlagSI(); }
             // Refresca el bloque de imprimir (visibilidad y habilitado) segun el dictamen y la marca
             function exCartaRefrescar() {
-                var sel = document.querySelector('select[name="SERV_MED_RESULTADO_EXAMEN.DICTAMEN"]');
+                // 11-dic-2026: el dictamen es un hidden con botones (input.ex-dictamen), ya no select
+                var sel = document.querySelector('input.ex-dictamen');
                 if (sel && window.exCartaVisible) { window.exCartaVisible(sel); }
             }
             window.exCartaRefrescar = exCartaRefrescar;
@@ -1184,6 +1293,13 @@
                     b.classList.toggle('activo', b.getAttribute('data-carta-req') === v);
                 });
                 document.querySelectorAll('input.carta-check').forEach(function (c) { c.checked = (v === 'SI'); });
+                // 15-dic-2026 (SM): con Si se pide la Fecha de cumplimiento; con No / sin marcar se oculta y se borra
+                document.querySelectorAll('.carta-fecha-wrap').forEach(function (w) { w.classList.toggle('d-none', v !== 'SI'); });
+                if (v !== 'SI') {
+                    document.querySelectorAll('input.carta-fecha').forEach(function (f) {
+                        if (f.value !== '') { f.value = ''; cambio = true; }
+                    });
+                }
                 if (cambio) {
                     var h0 = document.querySelector('input.carta-flag');
                     if (h0) { h0.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -1195,10 +1311,27 @@
                 var quitar = btn.classList.contains('activo');
                 cartaSet(quitar ? '' : btn.getAttribute('data-carta-req'));
             };
+            // 15-dic-2026: la fecha puede estar en dos bloques (Pruebas adicionales y Resultado): se copia a todos
+            window.cartaFecha = function (inp) {
+                document.querySelectorAll('input.carta-fecha').forEach(function (f) {
+                    if (f !== inp && f.value !== inp.value) { f.value = inp.value; }
+                });
+                inp.classList.remove('is-invalid');
+            };
+            // Para los botones de guardar: mensaje si la carta va en Si sin fecha (null si esta bien). Marca el campo.
+            window.cartaFechaFalta = function (raiz) {
+                var r = raiz || document;
+                var flag = r.querySelector('input.carta-flag');
+                if (!flag || flag.value !== 'SI') { return null; }
+                var f = r.querySelector('input.carta-fecha');
+                if (!f || f.value) { return null; }
+                f.classList.add('is-invalid');
+                return 'Captura la Fecha de cumplimiento de la carta compromiso (FT-SO-25).';
+            };
             // Casilla junto al dictamen
             window.cartaCheck = function (chk) { cartaSet(chk.checked ? 'SI' : 'NO'); };
             window.exCartaVisible = function (sel) {
-                var carta = sel.parentElement.querySelector('.ex-carta');
+                var carta = (sel.closest('.ex-dictamen-campo') || sel.parentElement).querySelector('.ex-carta');
                 if (!carta) { return; }
                 // 5-dic-2026 (usuario): «que salga siempre», SIN condiciones. El boton de imprimir se ve y se habilita
                 // siempre; no se exige guardar ni un dictamen en especifico. El cuadrito «Requiere carta compromiso»
@@ -1242,6 +1375,90 @@
                 var nssEl = document.querySelector('#datosGeneralesExamenForm input[name="nss"]') || document.getElementById('nssInput');
                 var nss = nssEl ? (nssEl.value || '').trim() : '';
                 if (nss) { window.open(contextPath + 'api/nss/examen/certificacion?nss=' + encodeURIComponent(nss), '_blank'); }
+            };
+            // 11-dic-2026 (usuario): dictamen con botones como el EMNI; lo que antes hacia el onchange del select
+            window.exDictamenCambio = function (btn) {
+                var h = btn.closest('.exini-chips').querySelector('input.ex-dictamen');
+                if (!h) { return; }
+                exCartaVisible(h);
+                exObsDictamen(h);
+                // 11-dic-2026: al elegir dictamen se carga el Osteomuscular si no estaba abierto, para que el aviso de
+                // «osteo vacio» (exOsteoVacios, al guardar) pueda revisarlo sin otro await que bloquee la ventana del PDF
+                var op = exOsteoPaneAviso();
+                if (op && op.dataset.loaded !== 'true') { cargarPaneExamen(op); }
+            };
+            // 11-dic-2026 (usuario: «a + aviso»): solo el post incapacidad (tipo 4); el pane del Osteomuscular si aplica
+            function exOsteoPaneAviso() {
+                var acordeon = document.getElementById('examenAccordion');
+                if (!acordeon || !acordeon.classList.contains('tipo-4')) { return null; }
+                var p = acordeon.querySelector('.tab-pane[data-seccion="Osteomuscular (FT-SO-05)"]');
+                return p && !exOcultoTipo(p) ? p : null;
+            }
+            // Casillas sin capturar del Osteomuscular (las mismas que llena osteoLlenarVacios). 0 si no esta cargado.
+            function exOsteoVacios(p) {
+                var raiz = p ? p.querySelector('[data-osteo-raiz]') : null;
+                if (!raiz) { return 0; }
+                var n = 0;
+                raiz.querySelectorAll('.osteo-op').forEach(function (el) { if (el.value === '') { n++; } });
+                raiz.querySelectorAll('.osteo-cel:not([data-min])').forEach(function (el) { if (el.value === '' && !el.disabled) { n++; } });
+                return n;
+            }
+            // Botones del aviso: «Poner 0 en lo vacío» llena y guarda; «Guardar así» guarda sin tocarlo. Los dos son un
+            // clic del usuario, asi el PDF firmado se puede abrir en otra pestana como siempre.
+            window.exOsteoAviso = function (ponerCeros) {
+                var p = exOsteoPaneAviso();
+                if (ponerCeros && p) { osteoLlenarVacios(p.querySelector('[data-osteo-raiz]')); }
+                window.exOsteoSinAviso = true;
+                var b = window.exOsteoBtnGuardar;
+                if (b) { guardarExamen(b); }
+            };
+            // FT-SO-31 Sí / N/A (11-dic-2026, como el EMNI): con Sí se despliega la captura
+            window.exFtso31Toggle = function (btn) {
+                var c = btn.closest('.ex-ftso31');
+                var h = c.querySelector('.exini-chips > input[type=hidden]');
+                c.querySelector('.ex-ftso31-captura').classList.toggle('d-none', h.value !== 'SI');
+            };
+            // «Expedir e imprimir»: el mismo POST de la pagina del FT-SO-31 (expide una nueva, con historial). El servidor
+            // responde con redireccion a la pagina: con «exp» se expidio y se abre impresa; con «error» falta algo.
+            // La pestana se abre en el clic (despues de un await el navegador la bloquea).
+            window.exFtso31Expedir = async function (btn) {
+                var cap = btn.closest('.ex-ftso31-captura');
+                var res = cap.querySelector('.ex-ftso31-res');
+                var nssEl = document.querySelector('#datosGeneralesExamenForm input[name="nss"]') || document.getElementById('nssInput');
+                var nss = nssEl ? (nssEl.value || '').trim() : '';
+                if (!nss) { return; }
+                var body = new URLSearchParams();
+                body.append('nss', nss);
+                cap.querySelectorAll('input.ft31-apt').forEach(function (h) { body.append('aptitud' + h.getAttribute('data-i'), h.value); });
+                cap.querySelectorAll('input.ft31-esp').forEach(function (e) { body.append('especificar' + e.getAttribute('data-i'), e.value); });
+                var centro = cap.querySelector('input.ft31-centro');
+                body.append('centro', centro ? centro.value : '');
+                var h = {};
+                var t = document.querySelector('meta[name="_csrf"]');
+                var n = document.querySelector('meta[name="_csrf_header"]');
+                if (t && n) { h[n.content] = t.content; }
+                h['Content-Type'] = 'application/x-www-form-urlencoded';
+                var ventana = null;
+                try { ventana = window.open('', '_blank'); } catch (e) { ventana = null; }
+                if (ventana) { ventana.document.write('<p style="font:14px system-ui;padding:24px">Expidiendo el dictamen FT-SO-31…</p>'); }
+                btn.disabled = true;
+                try {
+                    var r = await fetch(contextPath + 'api/nss/examen/certificacion', { method: 'POST', headers: h, body: body.toString() });
+                    var url = new URL(r.url, window.location.href);
+                    var error = url.searchParams.get('error');
+                    if (!r.ok || error || !url.searchParams.get('exp')) {
+                        if (ventana) { ventana.close(); }
+                        pintarResultadoInline(exCartaMsj(res), error || 'No se pudo expedir el dictamen.', true);
+                        return;
+                    }
+                    if (ventana) { ventana.location.href = url.href; } else { window.open(url.href, '_blank'); }
+                    pintarResultadoInline(exCartaMsj(res), 'Dictamen expedido; se abrió para imprimir.', false);
+                } catch (e) {
+                    if (ventana) { ventana.close(); }
+                    pintarResultadoInline(exCartaMsj(res), 'No se pudo expedir el dictamen (error de red).', true);
+                } finally {
+                    btn.disabled = false;
+                }
             };
             // La pestana se abre en el clic (despues de un await el navegador la bloquea); si el servidor no
             // permite la carta, se cierra y el motivo se muestra junto al boton.
@@ -1321,6 +1538,10 @@
                 var acordeon = document.getElementById('examenAccordion');
                 if (!acordeon) { return; }
                 acordeon.className = acordeon.className.replace(/\btipo-\S*/g, '').trim() + ' tipo-' + valor;
+                // 11-dic-2026 (SM): el dictamen pendiente se llama «Pendiente laboratorio» en el periodico (tipo 2)
+                document.querySelectorAll('#examenAccordion .op-pend-txt').forEach(function (o) {
+                    o.textContent = valor === '2' ? 'Pendiente laboratorio' : 'Pendiente estudios';
+                });
                 var extra = document.getElementById('examenExtraAccordion');
                 if (extra) { extra.className = extra.className.replace(/\btipo-\S*/g, '').trim() + ' tipo-' + valor; }
                 acordeon.querySelectorAll('.examen-tabs').forEach(function (ul) {
@@ -2132,7 +2353,7 @@
                 document.querySelectorAll('.exsec[data-emni]:not([data-emni-ok])').forEach(exSecMarcarEmni);
                 // 5-dic-2026: al aparecer el dictamen, refresca el boton de la carta por si «Requiere carta compromiso»
                 // ya viene marcado (con Si se imprime aunque sea apto). Una sola vez por select (data-carta-init).
-                var selCarta = document.querySelector('select[name="SERV_MED_RESULTADO_EXAMEN.DICTAMEN"]:not([data-carta-init])');
+                var selCarta = document.querySelector('input.ex-dictamen:not([data-carta-init])');
                 if (selCarta) { selCarta.setAttribute('data-carta-init', ''); if (window.exCartaRefrescar) { window.exCartaRefrescar(); } }
             }).observe(document.body, { childList: true, subtree: true });
             ['input', 'change'].forEach(function (evt) {
@@ -2761,10 +2982,37 @@
                     (grupoDictamen || dictamen).scrollIntoView({ behavior: 'smooth', block: 'center' });
                     return;
                 }
-                if (diag && !diag.value.trim()) {
-                    pintarResultadoInline(resultEl, 'Captura el diagnóstico actual (buscador ICD o escrito) antes de finalizar.', true);
+                // 14-dic-2026 (usuario): solo de «Pendiente estudios» a otro dictamen, no al reves. La regla se ve como
+                // advertencia junto al dictamen (examen-inicial-shell, .exini-regla-pend); el servidor tambien la valida.
+                if (dictamen && dictamen.value === 'pendiente_estudios' && exIniRoot().getAttribute('data-ocr-avisado')) {
+                    pintarResultadoInline(resultEl, 'No se puede cambiar a «Pendiente estudios»: solo se puede pasar de «Pendiente estudios» a otro dictamen, no al revés.', true);
+                    var gd = dictamen.closest('.exini-dictamen');
+                    (gd || dictamen).scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                }
+                // 10-dic-2026 (usuario, opcion a): al menos una clave del catalogo ICD (el texto libre se puede agregar)
+                if (diag && !dxTieneClave(diag.value)) {
+                    pintarResultadoInline(resultEl, 'Elige al menos un diagnóstico del catálogo ICD (buscador o «Ver catálogo») antes de finalizar. Puedes agregar texto junto a la clave.', true);
+                    dxAviso(true);
                     var buscador = document.getElementById('examenIcdConsult');
                     if (buscador) { buscador.focus(); }
+                    return;
+                }
+                // 10-dic-2026 (usuario): candado de la Cadena de custodia (FT-SO-14): con «Si» se captura todo
+                var faltanPa = window.paFaltanCandado(document.getElementById('exIniForm'));
+                if (faltanPa.length) {
+                    window.paIrFaltante(faltanPa, resultEl);
+                    return;
+                }
+                // 15-dic-2026 (SM): carta compromiso en Si = Fecha de cumplimiento obligatoria. Se lleva a la hoja 10
+                // (bloque junto al dictamen), que siempre lo trae.
+                var exIniForm = document.getElementById('exIniForm');
+                var faltaCarta = window.cartaFechaFalta(exIniForm);
+                if (faltaCarta) {
+                    pintarResultadoInline(resultEl, faltaCarta, true);
+                    var fechasCarta = exIniForm.querySelectorAll('input.carta-fecha');
+                    var fc = fechasCarta[fechasCarta.length - 1];
+                    if (fc) { fc.classList.add('is-invalid'); fc.scrollIntoView({ behavior: 'smooth', block: 'center' }); fc.focus(); }
                     return;
                 }
                 // Antecedente en Si sin observacion (heredofamiliares, patologicos): solo AVISO. El
@@ -2826,6 +3074,8 @@
                 if (exIniRoot().getAttribute('data-tiene-inicial') === 'true') {
                     msg += '\nEsta persona ya tenía un examen inicial: el nuevo lo reemplaza.';
                 }
+                // 14-dic-2026 (usuario): volver a finalizar cuando OCR ya recibio un dictamen. La bandeja toma el nuevo,
+                // pero a OCR no se le avisa solo (espera su respuesta): que el medico lo sepa antes de confirmar.
                 if (!window.confirm(msg)) {
                     return;
                 }
@@ -3142,14 +3392,18 @@
                 var datos = {};
                 if (req && req.getAttribute('data-pa-req') === 'SI') {
                     datos.APLICA = 'SI';
+                    // 10-dic-2026 (FT-SO-14): lo oculto por tipo de prueba no se guarda (alcoholimetria sola no
+                    // lleva elementos ni resultado de antidoping, y al reves)
+                    var escondido = function (el) { return !!el.closest('.pa-campo.d-none'); };
                     raiz.querySelectorAll('input[data-pa]').forEach(function (i) {
-                        if (i.value.trim()) { datos[i.getAttribute('data-pa')] = i.value.trim(); }
+                        if (!escondido(i) && i.value.trim()) { datos[i.getAttribute('data-pa')] = i.value.trim(); }
                     });
                     raiz.querySelectorAll('[data-pa-uno]').forEach(function (g) {
                         var b = g.querySelector('button.activo');
-                        if (b) { datos[g.getAttribute('data-pa-uno')] = b.getAttribute('data-val'); }
+                        if (b && !escondido(g)) { datos[g.getAttribute('data-pa-uno')] = b.getAttribute('data-val'); }
                     });
                     raiz.querySelectorAll('[data-pa-varios]').forEach(function (g) {
+                        if (escondido(g)) { return; }
                         var v = Array.prototype.map.call(g.querySelectorAll('button.activo'), function (b) { return b.getAttribute('data-val'); });
                         if (v.length) { datos[g.getAttribute('data-pa-varios')] = v.join(','); }
                     });
@@ -3186,13 +3440,94 @@
                 var g = btn.closest('[data-pa-uno]');
                 var quitar = btn.classList.contains('activo');
                 g.querySelectorAll('button').forEach(function (b) { b.classList.toggle('activo', !quitar && b === btn); });
+                // 10-dic-2026 (usuario), FT-SO-14: resultado NEGATIVO = sustancia «N/A» (solo lectura); con POSITIVO
+                // (o sin resultado) se libera y se quita el N/A, lo escrito a mano se queda
+                if (g.getAttribute('data-pa-uno') === 'RESULTADO') {
+                    var sus = g.closest('[data-pa-raiz]').querySelector('input[data-pa="SUSTANCIA"]');
+                    if (sus) {
+                        var neg = !quitar && btn.getAttribute('data-val') === 'NEGATIVO';
+                        if (neg) { sus.value = 'N/A'; } else if (sus.value.trim().toUpperCase() === 'N/A') { sus.value = ''; }
+                        sus.readOnly = neg;
+                    }
+                }
                 paGuardar(btn);
+            };
+            // 10-dic-2026 (usuario): candado de las pruebas adicionales que lo llevan (data-pa-obligatorio; hoy solo
+            // FT-SO-14). Solo cuenta si «¿Lo requiere?» = Si. Devuelve los campos vacios, en rojo, para no cerrar.
+            window.paFaltanCandado = function (cont) {
+                var faltan = [];
+                if (!cont) { return faltan; }
+                cont.querySelectorAll('[data-pa-raiz]').forEach(function (raiz) {
+                    var req = raiz.querySelector('[data-pa-req].activo');
+                    var si = req && req.getAttribute('data-pa-req') === 'SI';
+                    raiz.querySelectorAll('[data-pa-obligatorio]').forEach(function (campo) {
+                        // oculto por tipo de prueba (FT-SO-14): no se pide
+                        if (campo.classList.contains('d-none')) { campo.classList.remove('exini-falta-campo'); return; }
+                        var lleno;
+                        var grupo = campo.querySelector('[data-pa-uno], [data-pa-varios]');
+                        if (grupo) {
+                            lleno = !!grupo.querySelector('button.activo');
+                        } else {
+                            var ins = campo.querySelectorAll('input[data-pa]:not([type=hidden])');
+                            lleno = ins.length > 0 && Array.prototype.every.call(ins, function (i) { return i.value.trim() !== ''; });
+                        }
+                        var falta = si && !lleno;
+                        campo.classList.toggle('exini-falta-campo', falta);
+                        if (falta) {
+                            var titulo = raiz.querySelector('.pa-codigo');
+                            var lbl = campo.querySelector('label');
+                            faltan.push({ raiz: raiz, campo: campo,
+                                nombre: (titulo ? titulo.textContent.trim() + ' ' : '') + (lbl ? lbl.textContent.trim() : '') });
+                        }
+                    });
+                });
+                return faltan;
+            };
+            // Lleva al primer faltante del candado (abre su acordeon/pestana si esta cerrado) y avisa cuales son
+            window.paIrFaltante = function (faltan, resultEl) {
+                pintarResultadoInline(resultEl, 'Falta capturar en las pruebas adicionales: '
+                        + faltan.map(function (f) { return f.nombre; }).join(', ') + '.', true);
+                var c = faltan[0].campo;
+                var hoja = c.closest('section.exini-hoja');
+                if (hoja) {
+                    var irBtn = document.querySelector('#exIniStepper button[data-ir="' + hoja.getAttribute('data-hoja') + '"]');
+                    if (irBtn) { irBtn.click(); }
+                }
+                var grupo = c.closest('.accordion-collapse');
+                if (grupo && !grupo.classList.contains('show')) {
+                    var hdr = document.querySelector('[data-bs-target="#' + grupo.id + '"]');
+                    if (hdr) { hdr.click(); }
+                }
+                var pane = c.closest('.tab-pane');
+                if (pane) {
+                    var tab = document.querySelector('.examen-tabs [data-bs-target="#' + pane.id + '"]');
+                    if (tab) { tab.click(); }
+                }
+                setTimeout(function () {
+                    c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    var foco = c.querySelector('input:not([type=hidden]):not([readonly]), button');
+                    if (foco) { foco.focus({ preventScroll: true }); }
+                }, 450);
             };
             // Varias opciones (sintomas, elementos a detectar)
             window.paVarios = function (btn) {
                 btn.classList.toggle('activo');
+                if (btn.closest('[data-pa-varios]').getAttribute('data-pa-varios') === 'TIPO') {
+                    paAplicarTipo(btn.closest('[data-pa-raiz]'));
+                }
                 paGuardar(btn);
             };
+            // 10-dic-2026 (VoBo SM, FT-SO-14): Tipo de prueba Antidoping / Alcoholimetria. Cada campo con data-pa-tipo
+            // solo se ve con su tipo marcado; sin ninguno marcado se ven todos (como las capturas anteriores).
+            function paAplicarTipo(raiz) {
+                var tipos = Array.prototype.map.call(raiz.querySelectorAll('[data-pa-varios="TIPO"] button.activo'),
+                        function (b) { return b.getAttribute('data-val'); });
+                raiz.querySelectorAll('.pa-campo[data-pa-tipo]').forEach(function (c) {
+                    var ver = !tipos.length || tipos.indexOf(c.getAttribute('data-pa-tipo')) >= 0;
+                    c.classList.toggle('d-none', !ver);
+                    if (!ver) { c.classList.remove('exini-falta-campo'); }
+                });
+            }
             // «Todo normal» (27-nov-2026: interruptor, antes boton «Prellenado»). Encendido: pone los valores normales que
             // definio SM (PruebasAdicionales.prellenado). Apagado: quita solo los que siguen con el valor normal; lo
             // capturado a mano se queda.
@@ -4008,7 +4343,10 @@
                 c.selects.forEach(function (s) { e.push(s.value === '1' ? 'si' : s.value === '0' ? 'no' : ''); });
                 c.textos.forEach(function (t) {
                     var v = t.value.trim();
-                    e.push(!v ? '' : /^(NEGADOS?|NO)$/i.test(v) ? 'no' : 'si');
+                    // 10-dic: un renglon de solo texto (Hematopatias, Transfusionales, Quirurgicos) al pulsar
+                    // Si queda vacio esperando la descripcion; sin esta marca se leia «sin marcar» y la caja
+                    // nunca salia (no se podia escribir la cirugia).
+                    e.push(!v ? (t.dataset.appSi === '1' ? 'si' : '') : /^(NEGADOS?|NO)$/i.test(v) ? 'no' : 'si');
                 });
                 if (e.indexOf('si') >= 0) { return 'si'; }
                 return e.length && e.every(function (x) { return x === 'no'; }) ? 'no' : '';
@@ -4121,7 +4459,7 @@
                     var o = appObs(s);
                     if (o && (!o.value.trim() || /NEGAD/i.test(o.value))) { o.value = 'NEGADOS'; }
                 });
-                c.textos.forEach(function (t) { t.value = 'NEGADOS'; });
+                c.textos.forEach(function (t) { t.value = 'NEGADOS'; delete t.dataset.appSi; });
             }
 
             window.exAppMarcar = function (btn, valor) {
@@ -4137,7 +4475,7 @@
                         var o = appObs(s);
                         if (o && /NEGAD/i.test(o.value)) { o.value = ''; }
                     });
-                    x.c.textos.forEach(function (t) { if (/^(NEGADOS?|NO)$/i.test(t.value.trim())) { t.value = ''; } });
+                    x.c.textos.forEach(function (t) { t.dataset.appSi = '1'; if (/^(NEGADOS?|NO)$/i.test(t.value.trim())) { t.value = ''; } });
                 }
                 var pane = x.fila.closest('.tab-pane');
                 var i = x.fila.dataset.i;
@@ -4254,7 +4592,8 @@
                     var v = inp.value.trim();
                     if (v) { llenos++; if (!exIniOkNoEsOk(fila, v)) { hall.push(etiqueta(fila) + ': ' + v); } }
                 });
-                sec.querySelectorAll('.exini-chips input[type=hidden]').forEach(function (h) {
+                // 11-dic-2026: sin los opcionales (FT-SO-31: pregunta y las 10 aptitudes)
+                sec.querySelectorAll('.exini-chips input[type=hidden]:not([data-opcional])').forEach(function (h) {
                     tot++; if (h.value.trim()) { llenos++; }
                 });
                 sec.querySelectorAll('input[type=text][name], input[type=number][name], input[type=date][name], textarea[name]').forEach(function (el) {
@@ -4326,6 +4665,11 @@
                 // 8-dic-2026: el grupo de Exploracion fisica tambien llena el Osteomuscular (exListaTodoNormal)
                 var conOsteo = panes.some(function (p) { return p.getAttribute('data-seccion') === 'Exploración física'; })
                     && !!document.querySelector('#examenAccordion .tab-pane[data-seccion="Osteomuscular (FT-SO-05)"]');
+                // 11-dic-2026 (usuario, opcion a): en el post incapacidad (tipo 4) el grupo solo trae signos vitales, que no
+                // tienen «Todo normal», y el boton del grupo no salia: nada ponia los 0 del Osteomuscular. Con el osteo
+                // visible en el tipo, el boton sale igual (aunque solo llene el osteo).
+                var osteoPaneTipo = document.querySelector('#examenAccordion .tab-pane[data-seccion="Osteomuscular (FT-SO-05)"]');
+                if (conOsteo && osteoPaneTipo && !exOcultoTipo(osteoPaneTipo)) { todos = true; }
                 pane.innerHTML = '<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">'
                     + '<span class="fs-sm text-muted">Pica el nombre para capturar la sección; la palomita aplica «Todo normal» en lo vacío.'
                     + (conOsteo ? ' «Todo normal» también pone 0 en lo vacío del Osteomuscular (FT-SO-05).' : '') + '</span>'
@@ -4761,11 +5105,14 @@
                 // se guarda un dictamen). Exigirlo con solo tener la pestana cargada bloqueaba
                 // cualquier guardado tras "Abrir todo", incluso cambiar la firma.
                 var diagEl = document.getElementById('examenDiagnostico');
-                var dictamenEl = document.querySelector('select[name="SERV_MED_RESULTADO_EXAMEN.DICTAMEN"]');
+                var dictamenEl = document.querySelector('input.ex-dictamen');
                 // FT-SO-19 no trae Diagnostico: en ese tipo no se exige (VisibilidadTipo)
-                if (diagEl && !exOcultoTipo(diagEl) && !diagEl.value.trim() && dictamenEl && dictamenEl.value) {
+                // 10-dic-2026 (usuario, opcion a): ademas de no estar vacio, debe traer al menos UNA clave elegida del
+                // catalogo; se puede seguir escribiendo texto junto a la clave
+                if (diagEl && !exOcultoTipo(diagEl) && !dxTieneClave(diagEl.value) && dictamenEl && dictamenEl.value) {
                     pintarResultadoInline(document.getElementById('examenGuardarResult'),
-                            'Para guardar un dictamen captura el diagnóstico actual (Cierre → Diagnóstico: buscador ICD o escrito).', true);
+                            'Para guardar un dictamen elige al menos un diagnóstico del catálogo ICD (Cierre → Diagnóstico: buscador o «Ver todo el catálogo»). Puedes agregar texto junto a la clave.', true);
+                    dxAviso(true);
                     // Llevar al usuario al campo: abrir el grupo y la pestana de Diagnostico, y
                     // enfocar el buscador ICD (el cuadro tambien se puede escribir desde 29-oct-2026).
                     var paneDiag = diagEl.closest('.tab-pane');
@@ -4787,6 +5134,45 @@
                         setTimeout(function () { destino.classList.remove('is-invalid'); }, 4000);
                     }, 400);
                     return;
+                }
+                // 15-dic-2026 (SM): carta compromiso en Si = Fecha de cumplimiento obligatoria (el servidor tambien la exige)
+                var faltaCarta = window.cartaFechaFalta(cont);
+                if (faltaCarta) {
+                    pintarResultadoInline(document.getElementById('examenGuardarResult'), faltaCarta, true);
+                    var fCarta = cont.querySelector('input.carta-fecha.is-invalid');
+                    if (fCarta) { fCarta.scrollIntoView({ behavior: 'smooth', block: 'center' }); fCarta.focus(); }
+                    return;
+                }
+                // 10-dic-2026 (usuario): candado de la Cadena de custodia (FT-SO-14), solo al cerrar con dictamen
+                if (dictamenEl && dictamenEl.value) {
+                    var faltanPa = window.paFaltanCandado(cont);
+                    if (faltanPa.length) {
+                        window.paIrFaltante(faltanPa, document.getElementById('examenGuardarResult'));
+                        return;
+                    }
+                }
+                // 11-dic-2026 (usuario: «a + aviso»): post incapacidad con dictamen y Osteomuscular con casillas vacias ->
+                // se pregunta antes de guardar (el impreso las sacaria en blanco). El medico decide: 0 en lo vacio o así.
+                var sinAvisoOsteo = window.exOsteoSinAviso === true;
+                window.exOsteoSinAviso = false;
+                if (dictamenEl && dictamenEl.value && !sinAvisoOsteo) {
+                    var vaciosOsteo = exOsteoVacios(exOsteoPaneAviso());
+                    if (vaciosOsteo > 0) {
+                        window.exOsteoBtnGuardar = btn;
+                        var avisoEl = document.getElementById('examenGuardarResult');
+                        if (avisoEl) {
+                            avisoEl.className = 'fs-sm mt-2';
+                            avisoEl.innerHTML = '<div class="alert alert-warning py-2 mb-0">'
+                                + '<i class="ri-alert-line me-1"></i>El Osteomuscular (FT-SO-05) tiene ' + vaciosOsteo
+                                + ' casilla(s) sin capturar y se imprimirían en blanco. ¿Qué hago?'
+                                + '<div class="d-flex flex-wrap gap-2 mt-2">'
+                                + '<button type="button" class="btn btn-sm btn-success" onclick="exOsteoAviso(true)"><i class="ri-check-double-line me-1"></i>Poner 0 en lo vacío (todo normal) y guardar</button>'
+                                + '<button type="button" class="btn btn-sm btn-outline-secondary" onclick="exOsteoAviso(false)">Guardar así</button>'
+                                + '</div></div>';
+                            avisoEl.scrollIntoView({ block: 'center' });
+                        }
+                        return;
+                    }
                 }
                 var nss = (input.value || '').trim();
                 var body = new URLSearchParams();
@@ -5297,10 +5683,23 @@
                 // Contador "N de M" si la tarjeta lo trae
                 var cont = card.querySelector('[data-filtro-contador]');
                 if (cont) {
-                    var filas = table.querySelectorAll('tbody tr');
-                    var visibles = Array.prototype.filter.call(filas, function (tr) { return tr.style.display !== 'none'; }).length;
+                    // las versiones anteriores del EMNI (tr hidden) no cuentan: no son examenes aparte
+                    var filas = Array.prototype.filter.call(table.querySelectorAll('tbody tr'), function (tr) { return !tr.hasAttribute('data-version-anterior'); });
+                    var visibles = filas.filter(function (tr) { return tr.style.display !== 'none'; }).length;
                     cont.textContent = visibles === filas.length ? '' : (visibles + ' de ' + filas.length);
                 }
+            };
+
+            // 10-dic-2026 Historico E.M.: muestra u oculta las versiones anteriores del EMNI (siguen debajo del vigente)
+            window.verVersionesAnteriores = function (a) {
+                var tbody = a.closest('tbody');
+                if (!tbody) {
+                    return;
+                }
+                var filas = tbody.querySelectorAll('tr[data-version-anterior]');
+                var mostrar = filas.length > 0 && filas[0].hidden;
+                filas.forEach(function (tr) { tr.hidden = !mostrar; });
+                a.textContent = mostrar ? 'Ocultar versiones anteriores' : a.getAttribute('data-texto');
             };
 
             // Botones de origen (Historico E.M.): marca el elegido y filtra junto con texto y fechas
@@ -5393,7 +5792,7 @@
                 });
                 html += '</tr></thead><tbody>';
                 table.querySelectorAll('tbody tr').forEach(function (tr) {
-                    if (tr.style.display === 'none') { return; }
+                    if (tr.style.display === 'none' || tr.hidden) { return; }
                     html += '<tr>';
                     tr.querySelectorAll('td').forEach(function (td) {
                         if (td.hasAttribute('data-no-export')) { return; }

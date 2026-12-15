@@ -59,6 +59,10 @@ public class PaseSalidaService {
         if (limpio(form.getPaseSalida()).isEmpty()) {
             return "En el pase de salida la Hora de salida es obligatoria.";
         }
+        // 15-dic-2026 (SM): ¿Regresa? tambien es obligatorio en el pase
+        if (limpio(form.getPaseRegresa()).isEmpty()) {
+            return "En el pase de salida ¿Regresa? es obligatorio.";
+        }
         return null;
     }
 

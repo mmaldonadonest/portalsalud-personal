@@ -8,6 +8,11 @@
 
 <th:block id="pageStyles">
     <style>
+        /* 11-dic-2026 (usuario): NSS repetido con otra persona -> toda la fila en rojo claro.
+           Las variables de Bootstrap 5.3 tapan el fondo de la celda (hover/striped): se ponen las dos. */
+        .table tr.fila-nss-rep > td { --bs-table-bg-state: #F8D7DA; --bs-table-accent-bg: #F8D7DA; background-color: #F8D7DA !important; }
+        /* 15-dic-2026 (usuario): misma persona con 2+ solicitudes vivas (OCR la mando mas de una vez) -> amarillo claro */
+        .table tr.fila-sol-rep > td { --bs-table-bg-state: #FFF3CD; --bs-table-accent-bg: #FFF3CD; background-color: #FFF3CD !important; }
         /* 9-nov: acciones de la bandeja como iconos del mismo tamano, alineadas a la derecha */
         .bandeja-acciones { width: 1%; }
         /* 8-dic-2026 (usuario): iconos mas grandes; «Tomar» casi no se veia */
@@ -41,6 +46,10 @@
         .llegada-op.on { border-color: #175cd3; background: #eff8ff; font-weight: 600; }
         .llegada-op.rojo { color: #b42318; }
         .llegada-op.rojo.on { border-color: #b42318; background: #fef3f2; }
+        /* 9-dic-2026: «No acudió» (el candidato no se presento; no es dictamen) */
+        .btn-noacudio-mini { margin-top: 3px; padding: 0 8px; font-size: 12px; font-weight: 600; line-height: 20px; border-radius: 4px; }
+        .noacudio-tag { display: inline-flex; align-items: center; gap: 3px; margin-top: 3px; font-size: 12px; font-weight: 600;
+                        color: #b42318; background: #fef3f2; border: 1px solid #fecdca; border-radius: 4px; padding: 0 6px; }
         /* aviso discreto pero visible: ambar, letra chica, una linea */
         .bandeja-aviso { margin-top: 3px; font-size: 11.5px; line-height: 1.3; color: #92400e; background: #fffbeb;
                          border: 1px solid #fde68a; border-radius: 4px; padding: 2px 6px; display: inline-block; }
@@ -161,7 +170,9 @@
                 <div><span class="ico bg-warning text-dark"><i class="ri-hand-coin-line"></i></span>
                     <b>Tomar:</b> te pasa el examen aunque lo tenga otra persona. Queda en Auditoría.</div>
                 <div class="mt-1" th:if="${llegadaDisponible}"><span class="ico text-success border border-success"><i class="ri-check-line"></i></span>
-                    <b>Llegó (opcional):</b> guarda la hora en que se presentó. Queda en Auditoría.</div>
+                    <b>Llegó:</b> guarda la hora en que se presentó. En solicitudes de OCR pendientes se marca antes de abrir el examen. Queda en Auditoría.</div>
+                <div class="mt-1" th:if="${noAcudioDisponible}"><span class="ico text-danger border border-danger"><i class="ri-close-line"></i></span>
+                    <b>No acudió:</b> el candidato no se presentó. Regresa a Pendiente y se libera<span th:if="${noAcudioAOcr}">; se le avisa a OCR</span><span th:unless="${noAcudioAOcr}"> (por ahora solo en capturas directas; en las de OCR se activa cuando OCR reciba el aviso)</span>. Queda en Auditoría.</div>
             </div>
             <div class="text-muted fs-sm" th:if="${#lists.isEmpty(solicitudes)}">No hay exámenes con esos filtros.</div>
             <div class="table-responsive" th:unless="${#lists.isEmpty(solicitudes)}">
@@ -174,9 +185,23 @@
                     </thead>
                     <tbody>
                         <tr th:each="s : ${solicitudes}" th:attr="data-id=${s.id}, data-estatus=${s.estatus}"
+                            th:classappend="${nssRepetidos.containsKey(s.nss == null ? '' : s.nss.trim())} ? 'fila-nss-rep' : (${s.activa() and nssVariasActivas.containsKey(s.nss == null ? '' : s.nss.trim())} ? 'fila-sol-rep' : '')"
                             th:with="conLlegada=${llegadaDisponible and s.id > 0},
-                                     ll=${(llegadaDisponible and s.id > 0) ? llegadas.get(s.id) : null}">
-                            <td class="text-nowrap"><a th:href="@{/nss(nss=${s.nss})}" th:text="${s.nss}">nss</a></td>
+                                     ll=${(llegadaDisponible and s.id > 0) ? llegadas.get(s.id) : null},
+                                     na=${noAcudio.get(s.id)},
+                                     rep=${nssRepetidos.get(s.nss == null ? '' : s.nss.trim())},
+                                     solRep=${s.activa() ? nssVariasActivas.get(s.nss == null ? '' : s.nss.trim()) : null}">
+                            <!--/* 11-dic-2026 (usuario, opcion a): NSS que llego con personas distintas (otro nombre en otra
+                                 solicitud, de cualquier estatus) -> etiqueta roja; el tooltip dice con quienes. Mismo NSS con
+                                 el mismo nombre no se marca. */-->
+                            <td class="text-nowrap"><a th:href="@{/nss(nss=${s.nss})}" th:text="${s.nss}">nss</a>
+                                <th:block th:if="${rep != null}"><br><span class="badge bg-danger nss-repetido"
+                                      th:title="|Este NSS llegó con ${rep.size()} personas distintas: ${#strings.listJoin(rep, ', ')}. Revisa con OCR/RH antes de finalizar.|"
+                                      th:text="|NSS repetido: ${rep.size()} personas|">NSS repetido</span></th:block>
+                                <!--/* 15-dic-2026: misma persona, OCR la mando 2+ veces y siguen vivas; el tooltip dice cuando y con que cuenta */-->
+                                <th:block th:if="${rep == null and solRep != null}"><br><span class="badge bg-warning text-dark sol-repetida"
+                                      th:title="|Esta persona tiene ${solRep.size()} solicitudes abiertas: ${#strings.listJoin(solRep, '; ')}. Confirma con OCR/SM cuál es la buena.|"
+                                      th:text="|${solRep.size()} solicitudes abiertas|">2 solicitudes</span></th:block></td>
                             <!--/* 8-dic-2026 noche (usuario, opcion a): la referencia OCR ya no se ve bajo el nombre
                                  (solo se mostraba, ninguna funcion la usa); queda en el tooltip del nombre, en un hidden
                                  por si hay que aclarar algo con OCR/RH, y en la columna «Referencia OCR» del Excel. */-->
@@ -206,11 +231,19 @@
                                          en su lugar sale la etiqueta con la hora (bloque de arriba). */-->
                                     <th:block th:if="${s.activa() and (ll == null or !ll.marcada())}">
                                         <br><button type="button" class="btn btn-outline-success btn-llego-mini"
-                                                title="Opcional: márcalo cuando el candidato se presente en Servicio Médico (guarda la hora; queda en Auditoría)."
+                                                title="Márcalo cuando el candidato se presente en Servicio Médico (guarda la hora; queda en Auditoría). Sin esto no se abre el examen pendiente."
                                                 th:attr="data-id=${s.id}, data-nombre=${s.nombreCompleto()}" onclick="llegadaRegistrar(this);">
                                             <i class="ri-check-line"></i> Llegó</button>
                                         <div class="llegada-nota" th:if="${ll != null and ll.quitada()}">llegada quitada (marcada por error)</div>
                                     </th:block>
+                                </th:block>
+                                <!--/* 9-dic-2026 (usuario): «No acudió» junto a «Llegó»; tambien en Directo (solo registro local).
+                                     No sale si ya tiene el aviso o si «Llegó» esta marcado (se contradicen). */-->
+                                <th:block th:if="${noAcudioDisponible and (noAcudioAOcr or s.id lt 0) and s.activa() and na == null and (ll == null or !ll.marcada())}">
+                                    <br th:unless="${conLlegada}"><button type="button" class="btn btn-outline-danger btn-noacudio-mini"
+                                            title="El candidato no se presentó: regresa a Pendiente y se libera (queda en Auditoría)."
+                                            th:attr="data-id=${s.id}, data-nombre=${s.nombreCompleto()}, data-ocr=${s.id > 0} ? 'si' : 'no'"
+                                            onclick="noAcudioAbrir(this);"><i class="ri-close-line"></i> No acudió</button>
                                 </th:block>
                             </td>
                             <td>
@@ -218,6 +251,13 @@
                                       th:classappend="${s.estatus == 'FINALIZADO'} ? 'bg-success' : (${s.estatus == 'CANCELADO'} ? 'bg-secondary' : (${s.estatus == 'EN_CAPTURA'} ? 'bg-info text-dark' : 'bg-warning text-dark'))"
                                       th:text="${s.estatus == 'EN_CAPTURA'} ? 'EN CAPTURA' : ${s.estatus}">estatus</span>
                                 <div class="fs-xs text-muted" th:if="${s.estatus == 'CANCELADO'}" th:text="${s.motivoCancel}">motivo</div>
+                                <!--/* 9-dic-2026: aviso «No acudió» vigente (el motivo y las observaciones en el tooltip) */-->
+                                <th:block th:if="${na != null and s.estatus == 'PENDIENTE'}">
+                                    <br><span class="noacudio-tag"
+                                              th:title="${na.motivo} + (${#strings.isEmpty(na.observaciones)} ? '' : ' · ' + ${na.observaciones}) + ' · avisó ' + ${na.avisadoPor}"><i class="ri-close-line"></i> No acudió</span>
+                                    <div class="fs-xs text-muted" th:text="${na.motivo} + ' · ' + ${#temporals.format(na.avisadoAt, 'dd/MM HH:mm')}">motivo</div>
+                                </th:block>
+                                <div class="fs-xs text-muted" th:if="${na != null and s.estatus == 'CANCELADO'}" th:text="'No acudió · ' + ${na.motivo}">no acudio</div>
                                 <div class="fs-xs text-muted" th:if="${s.estatus == 'PENDIENTE' and s.caduca != null}" th:text="'caduca ' + ${#temporals.format(s.caduca, 'dd/MM')}">caduca</div>
                             </td>
                             <td>
@@ -237,12 +277,34 @@
                                 <span class="text-muted" th:if="${s.atendidoPor == null}">—</span>
                             </td>
                             <!--/* 9-nov: el dictamen solo cuenta ya finalizado (en captura es lo que va marcando el medico) */-->
-                            <td th:text="${s.estatus == 'FINALIZADO' and s.dictamen != null} ? ${#strings.capitalize(#strings.replace(s.dictamen, '_', ' '))} : ''">dictamen</td>
+                            <!--/* 9-dic-2026 (usuario): «Pendiente estudios» en amarillo para que resalte; el examen ya
+                                 esta finalizado pero espera laboratorio, y a simple vista se confundia con un dictamen final. */-->
+                            <td>
+                                <span th:if="${s.estatus == 'FINALIZADO' and s.dictamen == 'pendiente_estudios'}"
+                                      class="badge bg-warning text-dark">Pendiente estudios</span>
+                                <span th:if="${s.estatus == 'FINALIZADO' and s.dictamen != null and s.dictamen != 'pendiente_estudios'}"
+                                      th:text="${#strings.capitalize(#strings.replace(s.dictamen, '_', ' '))}">dictamen</span>
+                                <!--/* 14-dic-2026 (usuario): el medico volvio a finalizar y el dictamen ya no es el que OCR
+                                     recibio; a OCR no se le avisa solo todavia: hay que avisarle a mano. */-->
+                                <div th:if="${dictamenOcr.containsKey(s.id)}">
+                                    <span class="badge bg-danger ocr-distinto"
+                                          th:title="|El examen inicial se volvió a finalizar después de avisar a OCR. OCR tiene «${dictamenOcr.get(s.id)}»: avísales el dictamen nuevo a mano.|"
+                                          th:text="|OCR tiene: ${dictamenOcr.get(s.id)}|">OCR tiene: Apto</span>
+                                </div>
+                            </td>
                             <!--/* 9-nov: acciones como iconos (el boton con texto descuadraba la tabla). "Tomar" solo en
                                  solicitudes de OCR: un examen directo no tiene solicitud que reasignar. */-->
                             <td class="text-nowrap text-end bandeja-acciones">
-                                <a class="btn btn-sm btn-primary" th:if="${s.activa()}" title="Abrir examen. Si nadie lo atiende, queda asignado a ti a partir de este momento." aria-label="Abrir examen"
+                                <!--/* 10-dic-2026 (usuario, opcion b): solicitud de OCR en Pendiente sin «Llegó» = no se abre;
+                                     sin la llegada no hay tiempo de espera y se disparaban los horarios. Solo OCR (Directo no
+                                     tiene «Llegó») y solo en Pendiente (los ya En captura se abren como siempre). */-->
+                                <th:block th:with="sinLlegada=${conLlegada and s.estatus == 'PENDIENTE' and (ll == null or !ll.marcada())}">
+                                <a class="btn btn-sm btn-primary" th:if="${s.activa() and !sinLlegada}" title="Abrir examen. Si nadie lo atiende, queda asignado a ti a partir de este momento." aria-label="Abrir examen"
                                    th:href="@{/nss(nss=${s.nss},abrir='examen-inicial')}"><i class="ri-stethoscope-line"></i></a>
+                                <button type="button" class="btn btn-sm btn-primary opacity-50" th:if="${sinLlegada}"
+                                        title="Primero marca «Llegó» con la hora en que se presentó el candidato." aria-label="Abrir examen"
+                                        onclick="bandejaSinLlegada(this);"><i class="ri-stethoscope-line"></i></button>
+                                </th:block>
                                 <button type="button" class="btn btn-sm btn-warning" title="Tomar: asignarme este examen aunque lo tenga otra persona (queda en Auditoría)." aria-label="Tomar"
                                         th:if="${s.origen != 'DIRECTO' and s.activa() and s.atendidoPor != null and s.atendidoPor != usuarioActual}"
                                         th:attr="data-id=${s.id}" onclick="bandejaTomar(this);"><i class="ri-hand-coin-line"></i></button>
@@ -290,6 +352,37 @@
                 <div class="modal-footer py-2">
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                     <button type="button" class="btn btn-sm btn-primary" id="llegadaGuardar" onclick="llegadaGuardar();">Registrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!--/* 9-dic-2026: ventana de «No acudió». Motivos del catalogo SERV_MED_CAT_MOTIVO_NO_ACUDE (se cambian por SQL) */-->
+    <div class="modal fade" id="noAcudioModal" tabindex="-1" aria-hidden="true" th:if="${noAcudioDisponible}">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white py-2">
+                    <h6 class="modal-title text-white mb-0" id="noAcudioTitulo">No acudió a EMNI</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label fs-sm fw-semibold mb-1" for="noAcudioMotivo">Motivo</label>
+                    <select class="form-select form-select-sm mb-2" id="noAcudioMotivo">
+                        <option th:each="m : ${motivosNoAcudio}" th:value="${m}" th:text="${m}">No se presentó</option>
+                    </select>
+                    <label class="form-label fs-sm fw-semibold mb-1" for="noAcudioObs">Observaciones <span class="text-muted fw-normal">(opcional)</span></label>
+                    <textarea class="form-control form-control-sm" id="noAcudioObs" rows="2" maxlength="500"
+                              placeholder="Ej. se le llamó dos veces, no contestó"></textarea>
+                    <div class="alert alert-info fs-xs py-2 px-3 mt-2 mb-0">
+                        No es un dictamen médico. El examen regresa a <b>Pendiente</b>, se libera del médico y lo capturado se conserva
+                        por si se presenta después<span id="noAcudioOcr" th:if="${noAcudioAOcr}">; se le avisa a OCR/RH</span>.
+                        Si no se atiende, caduca sola. Queda en Auditoría.
+                    </div>
+                    <div class="fs-sm mt-2" id="noAcudioError"></div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-danger" id="noAcudioGuardar" onclick="noAcudioGuardar();">Avisar que no acudió</button>
                 </div>
             </div>
         </div>
@@ -377,6 +470,18 @@
                     out.className = 'fs-sm mt-2 text-danger';
                 } finally {
                     btn.disabled = false;
+                }
+            };
+
+            // 10-dic-2026 (usuario): solicitud de OCR en Pendiente sin «Llegó»: no se abre. Avisa y señala el boton.
+            window.bandejaSinLlegada = function (btn) {
+                window.alert('Primero marca «Llegó» con la hora en que se presentó el candidato; después abre el examen.');
+                var llego = btn.closest('tr').querySelector('.btn-llego-mini');
+                if (llego) {
+                    llego.scrollIntoView({ block: 'center' });
+                    llego.focus();
+                    llego.classList.add('btn-success');
+                    setTimeout(function () { llego.classList.remove('btn-success'); }, 2500);
                 }
             };
 
@@ -482,6 +587,62 @@
                 } catch (err) {
                     $('llegadaError').className = 'fs-sm mt-2 text-danger';
                     $('llegadaError').textContent = 'Error de red.';
+                } finally {
+                    b.disabled = false;
+                }
+            };
+        })();
+
+        // 9-dic-2026: «No acudió». Bloque aparte: sin las tablas (o sin «Llegó») el otro bloque termina antes.
+        (function () {
+            var modalEl = document.getElementById('noAcudioModal');
+            if (!modalEl) { return; }
+            var modal = null;
+            var actualId = null;
+            function $(id) { return document.getElementById(id); }
+            function csrf() {
+                var h = {};
+                var t = document.querySelector('meta[name="_csrf"]');
+                var n = document.querySelector('meta[name="_csrf_header"]');
+                if (t && n) { h[n.content] = t.content; }
+                return h;
+            }
+            window.noAcudioAbrir = function (btn) {
+                actualId = btn.dataset.id;
+                $('noAcudioTitulo').textContent = 'No acudió a EMNI · ' + (btn.dataset.nombre || '');
+                $('noAcudioMotivo').selectedIndex = 0;
+                $('noAcudioObs').value = '';
+                $('noAcudioError').textContent = '';
+                // a los Directo no se les avisa a OCR (no vienen de OCR): se oculta esa parte del texto
+                var ocr = $('noAcudioOcr');
+                if (ocr) { ocr.classList.toggle('d-none', btn.dataset.ocr !== 'si'); }
+                modal = modal || bootstrap.Modal.getOrCreateInstance(modalEl);
+                modal.show();
+            };
+            window.noAcudioGuardar = async function () {
+                var datos = new URLSearchParams();
+                datos.set('motivo', $('noAcudioMotivo').value);
+                datos.set('observaciones', $('noAcudioObs').value.trim());
+                var b = $('noAcudioGuardar');
+                b.disabled = true;
+                $('noAcudioError').className = 'fs-sm mt-2';
+                try {
+                    var h = csrf();
+                    h['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
+                    var r = await fetch(contextPath + 'api/examen-inicial/bandeja/' + actualId + '/no-acudio',
+                        { method: 'POST', headers: h, body: datos.toString() });
+                    var t = await r.text();
+                    if (r.ok) {
+                        $('noAcudioError').className = 'fs-sm mt-2 text-success';
+                        $('noAcudioError').textContent = t;
+                        window.location.reload();
+                    } else {
+                        $('noAcudioError').className = 'fs-sm mt-2 text-danger';
+                        $('noAcudioError').textContent = t || ('No se pudo guardar (' + r.status + ').');
+                    }
+                } catch (err) {
+                    $('noAcudioError').className = 'fs-sm mt-2 text-danger';
+                    $('noAcudioError').textContent = 'Error de red.';
                 } finally {
                     b.disabled = false;
                 }

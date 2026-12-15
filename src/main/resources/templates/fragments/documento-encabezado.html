@@ -47,7 +47,7 @@
                 </tr>
                 <tr><td>NSS</td><td th:text="${nss}">—</td></tr>
                 <tr><td>RFC</td><td th:text="${e == null} ? '' : ${e.rfc}">—</td></tr>
-                <tr><td>Fecha de nacimiento</td><td th:text="${e == null or e.fechaNacimiento == null} ? '' : ${e.fechaNacimiento}">—</td></tr>
+                <tr><td>Fecha de nacimiento</td><td th:text="${e == null or e.fechaNacimiento == null} ? '' : ${T(com.onest.app.catalog.expediente.service.DocumentoImpresoService).fechaNacimiento(e.fechaNacimiento)}">—</td></tr>
             </table>
         </div>
         <div class="col-6">
@@ -73,8 +73,12 @@
   El renglon del medico lleva el nombre de quien capturo (dato real del WS) - la cedula
   profesional NO existe en ningun catalogo del sistema, por eso no se imprime.
 -->
-<div th:fragment="firmas(firmaTrabajador, nombreTrabajador, capturo)" class="row" style="margin-top: 26px; align-items: flex-end;">
-    <div class="col-6">
+<!--/* 10-dic-2026: las 3 firmas (trabajador, personal de salud, medico) en UN renglon: en dos renglones la del
+     medico brincaba sola a una hoja 2 en el Pre-test («Hoja 1 de 1»). break-inside: el bloque nunca se parte. */-->
+<div th:fragment="firmas(firmaTrabajador, nombreTrabajador, capturo)" class="row firmas-doc"
+     th:with="col=${medico != null} ? 'col-4' : 'col-6'"
+     style="margin-top: 26px; align-items: flex-end; break-inside: avoid; page-break-inside: avoid;">
+    <div th:class="${col}">
         <center>
             <img th:if="${firmaTrabajador != null}" th:src="${firmaTrabajador}" class="firma-img" alt="Firma del trabajador">
             <div class="firma-linea" th:style="${firmaTrabajador != null} ? 'margin-top:4px' : ''">
@@ -85,7 +89,7 @@
     </div>
     <!-- 20-oct-2026: con el modulo de firmas, quien elaboro el documento (fijado al crearlo) con su firma;
          sin modulo, quien captura y la linea a mano, como antes -->
-    <div class="col-6">
+    <div th:class="${col}">
         <center>
             <img th:if="${elaboro != null and elaboro.firmaDataUri != null}" th:src="${elaboro.firmaDataUri}" class="firma-img" alt="Firma">
             <div class="firma-linea" th:style="${elaboro != null and elaboro.firmaDataUri != null} ? 'margin-top:4px' : ''">
@@ -95,7 +99,7 @@
         </center>
     </div>
     <!-- Firma del medico responsable con cedula, que pidio el Dr. Ceron en todos los formatos -->
-    <div class="col-6" th:if="${medico != null}" style="margin-top: 22px;">
+    <div th:class="${col}" th:if="${medico != null}">
         <center>
             <img th:if="${medico.firmaDataUri != null}" th:src="${medico.firmaDataUri}" class="firma-img" alt="Firma">
             <div class="firma-linea" th:style="${medico.firmaDataUri != null} ? 'margin-top:4px' : ''">

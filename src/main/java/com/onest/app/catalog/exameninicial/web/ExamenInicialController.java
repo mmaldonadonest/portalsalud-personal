@@ -28,13 +28,16 @@ public class ExamenInicialController {
     private final ExamenInicialService service;
     private final com.onest.app.catalog.formato.service.FormatosImpresosService formatos;
     private final com.onest.app.catalog.examen.service.ExamenDocumentoService examenDocumento;
+    private final com.onest.app.integration.ocr.SolicitudExamenService solicitudes;
 
     public ExamenInicialController(ExamenInicialService service,
                                    com.onest.app.catalog.formato.service.FormatosImpresosService formatos,
-                                   com.onest.app.catalog.examen.service.ExamenDocumentoService examenDocumento) {
+                                   com.onest.app.catalog.examen.service.ExamenDocumentoService examenDocumento,
+                                   com.onest.app.integration.ocr.SolicitudExamenService solicitudes) {
         this.service = service;
         this.formatos = formatos;
         this.examenDocumento = examenDocumento;
+        this.solicitudes = solicitudes;
     }
 
     @PostMapping(
@@ -45,6 +48,8 @@ public class ExamenInicialController {
         try {
             model.addAttribute("v", service.cargar(data));
             model.addAttribute("camposTrabajo", ExamenInicialService.CAMPOS_TRABAJO);
+            // 14-dic-2026: dictamen que OCR ya recibio (para el aviso al volver a finalizar); "" si no hay
+            model.addAttribute("ocrAvisado", solicitudes.dictamenAvisadoAOcr(data));
             return "fragments/examen-inicial-shell :: shell";
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);

@@ -272,7 +272,12 @@ public class CargaNssService {
         }
         if (layout.aceptaNssCeros()) {
             long ceros = registros.stream().filter(CargaNssService::sinPersona).count();
-            if (ceros > 0) {
+            if (ceros > 0 && layout.tipoPruebaFijo() != null) {
+                // 11-dic-2026: el formato de SM no trae columna NSS (no hay Excel de correcciones que aplique)
+                avisos.add(ceros + " renglones sin NSS (" + ValidadorNss.NSS_CEROS + "): este formato no trae NSS. Se cargan "
+                        + "con nombre, folio y predio y cuentan en las gráficas, pero no aparecen en el expediente de nadie. "
+                        + "Qué hacer: nada.");
+            } else if (ceros > 0) {
                 avisos.add(ceros + " renglones sin NSS (" + ValidadorNss.NSS_CEROS + "): se cargan y cuentan en los totales, "
                         + "pero no aparecen en el expediente de nadie. Qué hacer: nada; si deben contar por persona, "
                         + "pide el NSS al predio o ponlo en el Excel de correcciones.");
@@ -440,6 +445,16 @@ public class CargaNssService {
                         "es un registro de prueba en el biometrico (EMP_STATUS 99); entra como lo manda el archivo"));
             }
             r.valores().put("EN_BIOMETRICO", "S");
+            if (layout.tipoPruebaFijo() != null) {
+                // 14-dic-2026: antidoping/alcoholimetria 2026 traen nombre y puesto de SM: gana el archivo, el
+                // biometrico solo llena lo que venga vacio (p. ej. CUENTA/PUESTO en #N/A)
+                r.valores().putIfAbsent("NOMBRE", e.nombre());
+                r.valores().putIfAbsent("GENERO", e.genero());
+                r.valores().putIfAbsent("EDAD", e.edadAl(r.fecha("FECHA")));
+                r.valores().putIfAbsent("CUENTA", e.cuenta());
+                r.valores().putIfAbsent("PUESTO", e.puesto());
+                return false;
+            }
             r.valores().put("NOMBRE", e.nombre());
             // 12-nov-2026: si el layout trae genero, edad o cuenta (atenciones), GANA el Excel; el biometrico
             // solo llena lo que el archivo no trae

@@ -193,6 +193,38 @@ public class ExamenService {
      * de alta en el catalogo (abajo), asi tiposTag() lo guarda y leerTags lo lee solos.
      */
     public static final String TAG_CARTA_COMPROMISO = "EXM_CARTA_COMPROMISO";
+    /**
+     * 15-dic-2026 (respuesta de SM: 1 a, 3 Si): la «Fecha de cumplimiento» de la carta, obligatoria cuando la carta va
+     * marcada Si. Un solo dato: la escribe el examen y la corrige el modulo «Cartas compromiso» (este tag manda y el
+     * seguimiento guarda su propia copia; ver CartaCompromisoService). Va junto a la bandera (tipo CARTA_FECHA).
+     */
+    public static final String TAG_CARTA_FECHA = "EXM_CARTA_FECHA_CUMPLIMIENTO";
+
+    /**
+     * Mensaje de error si la carta va marcada Si sin una fecha de cumplimiento valida (yyyy-MM-dd), o null si esta bien.
+     * flag/fecha son los valores tal como llegan del formulario (pueden ser null).
+     */
+    public static String errorCartaFecha(String flag, String fecha) {
+        if (flag == null || !"SI".equalsIgnoreCase(flag.trim())) {
+            return null;
+        }
+        String f = fecha == null ? "" : fecha.trim();
+        if (f.isEmpty()) {
+            return "Captura la Fecha de cumplimiento de la carta compromiso (FT-SO-25).";
+        }
+        try {
+            LocalDate.parse(f);
+            return null;
+        } catch (DateTimeParseException ex) {
+            return "La Fecha de cumplimiento de la carta compromiso (FT-SO-25) no es válida.";
+        }
+    }
+    /**
+     * 11-dic-2026 (usuario): «¿Desea emitir dictamen de certificación (FT-SO-31)?» Sí / N/A en el Resultado del examen,
+     * como el EMNI. Solo guarda la respuesta (SI / NA); la expedicion sigue siendo la de CertificacionAptitudService
+     * (boton «Expedir e imprimir» de la captura que se despliega con Sí).
+     */
+    public static final String TAG_FTSO31_EMITIR = "EXM_FTSO31_EMITIR";
 
     /** Prefijo de las claves de formulario que van a SERV_MED_TAG y no al WS. */
     private static final String PREFIJO_TAG = "TAG.";
@@ -204,6 +236,17 @@ public class ExamenService {
      */
     public static final String PENDIENTE_ESTUDIOS = "pendiente_estudios";
     public static final String TAG_DICTAMEN_PENDIENTE = "EXM_DICTAMEN_PENDIENTE";
+    /** Tipo de examen «Periódico» (tipoExamenInputO). */
+    public static final String TIPO_PERIODICO = "2";
+
+    /**
+     * 11-dic-2026 (SM): el periodico tambien puede quedar pendiente y alli se llama «Pendiente laboratorio».
+     * Es la MISMA marca (TAG_DICTAMEN_PENDIENTE) que el «Pendiente estudios» del examen inicial: solo cambia
+     * el nombre que se muestra, asi no hace falta SQL ni tocar ORDS y el tipo de examen ya los distingue.
+     */
+    public static String etiquetaPendiente(String tipoExamen) {
+        return TIPO_PERIODICO.equals(tipoExamen == null ? "" : tipoExamen.trim()) ? "Pendiente laboratorio" : "Pendiente estudios";
+    }
     private static final String GRUPO_TAG_FISICO = "EXAMEN_FISICO";
 
     /**
@@ -654,6 +697,7 @@ public class ExamenService {
                 tagCampo(PruebasAdicionales.TIPO_ITEM, p.tag(), p.codigo() + " " + p.titulo())));
         // 5-dic-2026 (usuario): «Carta compromiso» entre las pruebas adicionales (chips Si/No), como Ishihara
         adicionales.add(tagCampo("CARTA", TAG_CARTA_COMPROMISO, "Carta compromiso (FT-SO-25)"));
+        adicionales.add(tagCampo("CARTA_FECHA", TAG_CARTA_FECHA, "Fecha de cumplimiento (FT-SO-25)"));
         CATALOGO.put(Ishihara.SECCION, new Seccion("SERV_MED_ISHIHARA", List.copyOf(adicionales)));
         // 27-nov-2026 (usuario): las 4 pruebas FT-SO (sin Ishihara) tambien en el examen periodico del modulo Examen
         // medico. Mismos tags que en el examen inicial (el tag es por NSS, como todos los del modulo); que tipos la
@@ -665,6 +709,7 @@ public class ExamenService {
         PruebasAdicionales.PRUEBAS.forEach(p -> adicionalesPeriodico.add(
                 tagCampo(PruebasAdicionales.TIPO_ITEM, p.tag(), p.codigo() + " " + p.titulo())));
         adicionalesPeriodico.add(tagCampo("CARTA", TAG_CARTA_COMPROMISO, "Carta compromiso (FT-SO-25)"));
+        adicionalesPeriodico.add(tagCampo("CARTA_FECHA", TAG_CARTA_FECHA, "Fecha de cumplimiento (FT-SO-25)"));
         CATALOGO.put(PruebasAdicionales.SECCION, new Seccion("SERV_MED_PRUEBAS_ADIC", List.copyOf(adicionalesPeriodico)));
 
         // ---- Estudios / Diagnostico / Plan / Resultado ----
@@ -685,9 +730,12 @@ public class ExamenService {
         CATALOGO.put("Resultado del examen", new Seccion("SERV_MED_RESULTADO_EXAMEN", List.of(
                 new Campo("DICTAMEN", "Dictamen", "RESULTADO", false),
                 tagCampo("CARTA", TAG_CARTA_COMPROMISO, "Carta compromiso (FT-SO-25)"),
+                tagCampo("CARTA_FECHA", TAG_CARTA_FECHA, "Fecha de cumplimiento (FT-SO-25)"),
                 // 7-dic-2026 (SM): este texto es tambien la «Condicion a cumplir» de la carta; con «Observaciones» a
                 // secas no lo encontraban (una carta salio con «NA»)
-                area("OBSERVACIONES", "Observaciones / Condición a cumplir (carta compromiso)"))));
+                area("OBSERVACIONES", "Observaciones / Condición a cumplir (carta compromiso)"),
+                // 11-dic-2026: el EMNI la pregunta en su Plan terapeutico (ExamenInicialService); aqui va al final
+                tagCampo("FTSO31", TAG_FTSO31_EMITIR, "¿Desea emitir dictamen de certificación de aptitud médica laboral (FT-SO-31)?"))));
     }
 
     /** Grupo de secciones para agrupar los botones de navegacion en la UI. */
@@ -1122,6 +1170,20 @@ public class ExamenService {
                 }
             });
         }
+        // 15-dic-2026 (SM): carta marcada Si = fecha de cumplimiento obligatoria (la pantalla tambien la exige, pero se
+        // puede saltar). Con No o sin marcar la fecha se borra: una fecha suelta haria aparecer un seguimiento fantasma.
+        if (nuevosTags.containsKey(TAG_CARTA_COMPROMISO)) {
+            String flag = nuevosTags.get(TAG_CARTA_COMPROMISO);
+            String error = errorCartaFecha(flag, nuevosTags.get(TAG_CARTA_FECHA));
+            if (error != null) {
+                throw new IllegalArgumentException(error);
+            }
+            if (flag == null || !"SI".equalsIgnoreCase(flag.trim())) {
+                nuevosTags.put(TAG_CARTA_FECHA, "");
+            } else {
+                nuevosTags.put(TAG_CARTA_FECHA, nuevosTags.get(TAG_CARTA_FECHA).trim());
+            }
+        }
         // Quinto dictamen «Pendiente estudios» (25-nov-2026, SM, solo EMNI): el WS solo tiene las 4 banderas, que
         // viajan vacias (BiowsExamenClient); el dictamen queda en su tag. Cualquier otro dictamen lo apaga.
         String dictamenForm = c.get("SERV_MED_RESULTADO_EXAMEN.DICTAMEN");
@@ -1139,6 +1201,18 @@ public class ExamenService {
             registrarHistorico(limpio, origen, dictamen.trim());
         }
         return r;
+    }
+
+    /**
+     * 15-dic-2026: el modulo «Cartas compromiso» corrige la Fecha de cumplimiento de la carta del ULTIMO examen: se
+     * escribe tambien el tag para que el examen y el impreso muestren la misma fecha (un solo dato, decision del usuario).
+     */
+    public void actualizarFechaCarta(String nss, LocalDate fecha) {
+        String limpio = normalizeNss(nss);
+        Map<String, String> t = new LinkedHashMap<>();
+        t.put(TAG_CARTA_FECHA, fecha.toString());
+        guardarTags(limpio, t);
+        invalidar(limpio);
     }
 
     /**
@@ -1195,6 +1269,16 @@ public class ExamenService {
             historico.registrar(nss, origen, tipo, dictamen, usuario, json);
         } catch (Exception ex) {
             log.warn("[examen] no se pudo registrar el historico de {} ({}): {}", nss, origen, ex.getMessage());
+        }
+    }
+
+    /** Tipo de examen guardado (tipoExamenInputO: "1".."8"), o vacio. Para nombrar el dictamen pendiente en pantalla. */
+    public String tipoExamenGuardado(String nss) {
+        try {
+            String t = tags.latestByNssAndTypePrefix(normalizeNss(nss), "tipoExamenInputO").get("tipoExamenInputO");
+            return t == null ? "" : t.trim();
+        } catch (RuntimeException ex) {
+            return "";
         }
     }
 

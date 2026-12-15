@@ -82,6 +82,9 @@ public class ClinicalAccessFilter extends OncePerRequestFilter {
         RUTAS_EXAMENES_LOCAL.put("/api/causas-consulta", "CAUSAS_CONSULTA");
         RUTAS_EXAMENES_LOCAL.put("/examen-inicial/bandeja", "EXAMEN_INICIAL_BANDEJA");
         RUTAS_EXAMENES_LOCAL.put("/api/examen-inicial/bandeja", "EXAMEN_INICIAL_BANDEJA");
+        // Seguimiento de la carta compromiso FT-SO-25 (15-dic-2026): medico y enfermero, asignado por rol
+        RUTAS_EXAMENES_LOCAL.put("/cartas-compromiso", "CARTAS_COMPROMISO");
+        RUTAS_EXAMENES_LOCAL.put("/api/cartas-compromiso", "CARTAS_COMPROMISO");
         // Ayuda (25-oct-2026): boton del header solo para los roles que tienen el menu AYUDA asignado;
         // /admin/ayuda y /api/admin/ayuda no entran aqui (los protege el rol ADMIN)
         RUTAS_EXAMENES_LOCAL.put("/ayuda", "AYUDA");

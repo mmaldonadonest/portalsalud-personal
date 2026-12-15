@@ -40,7 +40,10 @@
         <th:block th:each="g : ${p.grupos}">
             <div class="pa-grupo" th:text="${g.key}">Grupo</div>
             <div class="pa-campos">
-                <div class="pa-campo" th:each="c : ${g.value}" th:classappend="${c.tipo == 'CHECKS' or (c.tipo == 'TEXTO' and #strings.length(c.etiqueta) > 40)} ? 'pa-ancho' : ''">
+                <!--/* 10-dic-2026: data-pa-obligatorio = candado al cerrar el examen (paFaltanCandado, nss-search) */-->
+                <!--/* 10-dic-2026 (VoBo SM): data-pa-tipo = el campo solo se ve/pide con ese tipo de prueba marcado */-->
+                <div class="pa-campo" th:each="c : ${g.value}" th:classappend="${(c.tipo == 'CHECKS' or (c.tipo == 'TEXTO' and #strings.length(c.etiqueta) > 40) ? 'pa-ancho' : '') + (PA.visiblePorTipo(j, p, c) ? '' : ' d-none')}"
+                     th:attr="data-pa-obligatorio=${PA.obligatorio(p, c)} ? '1' : null, data-pa-tipo=${PA.tipoDeCampo(p, c)}">
                     <label th:text="${c.etiqueta}">Campo</label>
                     <!--/* 27-nov-2026 (Word SM): la respuesta normal (la del «Todo normal») va en verde: pa-normal */-->
                     <div th:if="${c.tipo == 'SINO'}" class="exini-chips" th:attr="data-pa-uno=${c.clave}"
@@ -61,7 +64,9 @@
                                 onclick="paVarios(this);">op</button>
                     </div>
                     <input th:if="${c.tipo == 'TEXTO'}" type="text" class="form-control form-control-sm" maxlength="300"
-                           th:attr="data-pa=${c.clave}" th:value="${PA.v(j, c.clave)}" th:placeholder="${c.ejemplo}" oninput="paGuardar(this);">
+                           th:with="susNeg=${c.clave == 'SUSTANCIA' and PA.v(j, 'RESULTADO') == 'NEGATIVO'}"
+                           th:readonly="${susNeg}"
+                           th:attr="data-pa=${c.clave}" th:value="${susNeg and #strings.isEmpty(PA.v(j, c.clave)) ? 'N/A' : PA.v(j, c.clave)}" th:placeholder="${c.ejemplo}" oninput="paGuardar(this);">
                     <!--/* 27-nov-2026 (Word SM): numero (% BASC), hora y fecha de realizacion */-->
                     <input th:if="${c.tipo == 'NUM'}" type="text" inputmode="decimal" class="form-control form-control-sm" maxlength="10"
                            th:attr="data-pa=${c.clave}" th:value="${PA.v(j, c.clave)}"
@@ -99,7 +104,10 @@
   sea apto. El hidden lleva data-opcional (no cuenta en el avance). cartaRequiere()/cartaSet() (nss-search) sincronizan
   los chips con la casilla y refrescan el boton de imprimir.
 */-->
-<div th:fragment="carta(it)" class="pa carta-flag-wrap" th:with="val=${it.value}">
+<!--/* 15-dic-2026 (SM: 1 a): con Si se pide la «Fecha de cumplimiento» (tag EXM_CARTA_FECHA_CUMPLIMIENTO, item
+     CARTA_FECHA de la misma seccion). Obligatoria con Si (lo valida tambien el servidor); con No se borra. Puede haber
+     dos bloques en pantalla (Pruebas adicionales y Resultado): cartaFecha() (nss-search) copia el valor a todos. */-->
+<div th:fragment="carta(it, fecha)" class="pa carta-flag-wrap" th:with="val=${it.value}">
     <input type="hidden" class="carta-flag" data-opcional th:name="${it.fieldName}" th:value="${val}">
     <div class="pa-enc">
         <div class="pa-titulo"><span class="pa-codigo">FT-SO-25</span> Carta compromiso</div>
@@ -112,6 +120,13 @@
                         th:classappend="${val == 'NO'} ? 'activo' : ''" onclick="cartaRequiere(this);">No</button>
             </div>
         </div>
+    </div>
+    <div class="carta-fecha-wrap d-flex align-items-center gap-2 mt-2" th:if="${fecha != null}"
+         th:classappend="${val == 'SI'} ? '' : 'd-none'">
+        <label class="fs-sm mb-0">Fecha de cumplimiento <span class="text-danger">*</span></label>
+        <input type="date" class="form-control form-control-sm carta-fecha" style="max-width: 170px;" data-opcional
+               th:name="${fecha.fieldName}" th:value="${val == 'SI'} ? ${fecha.value} : ''"
+               onchange="cartaFecha(this);">
     </div>
 </div>
 
@@ -136,62 +151,78 @@
         <tr><td>Clave de control: FT-SO-14</td><td>Reemplaza a: 04</td></tr>
         <tr><td colspan="2">Motivo del cambio: Actualización por vigencia</td></tr>
     </table>
-    <table class="f" style="margin-top:6px">
+    <table class="f bloque14" style="margin-top:6px">
         <tr><td class="e" style="width:16%">FOLIO</td><td th:text="${PA.v(j, 'FOLIO')}"></td>
             <td class="e" style="width:16%">FECHA</td>
             <td th:text="${#strings.length(fecha) == 10 ? #strings.substring(fecha, 8, 10) + '/' + #strings.substring(fecha, 5, 7) + '/' + #strings.substring(fecha, 0, 4) : fecha}"></td></tr>
         <tr><td class="e">PUESTO</td><td th:text="${d.v('puesto')}"></td><td class="e">CUENTA</td><td th:text="${d.v('cuenta')}"></td></tr>
     </table>
-    <table class="f" style="margin-top:4px">
-        <tr><td class="e" style="width:33%">APELLIDO PATERNO</td><td class="e" style="width:33%">APELLIDO MATERNO</td><td class="e">NOMBRE (S)</td></tr>
+    <table class="f bloque14" style="margin-top:4px">
+        <tr><td class="e" style="width:33%">APELLIDO PATERNO</td><td class="e" style="width:33%">APELLIDO MATERNO</td><td class="e" style="width:34%">NOMBRE (S)</td></tr>
         <tr><td th:text="${d.v('apellidoP')}"></td><td th:text="${d.v('apellidoM')}"></td><td th:text="${d.v('nombre')}"></td></tr>
         <tr><td class="e">FECHA DE NACIMIENTO</td><td class="e">EDAD</td><td class="e">SEXO</td></tr>
         <tr><td th:text="${d.v('fechaNacimiento')}"></td><td th:text="${d.v('edad')}"></td><td th:text="${d.v('sexo')}"></td></tr>
     </table>
-    <table class="f" style="margin-top:4px">
+    <table class="f bloque14" style="margin-top:4px">
         <tr><td class="e" style="width:30%">TIPO DE IDENTIFICACIÓN</td><td th:text="${PA.v(j, 'ID_TIPO')}"></td></tr>
         <tr><td class="e">EMITIDA POR</td><td th:text="${PA.v(j, 'ID_EMITIDA')}"></td></tr>
         <tr><td class="e">NO. DE IDENTIFICACIÓN</td><td th:text="${PA.v(j, 'ID_NUMERO')}"></td></tr>
     </table>
-    <table class="f" style="margin-top:4px">
+    <table class="f bloque14" style="margin-top:4px">
+        <!--/* 10-dic-2026 (VoBo SM): tipo de prueba; las capturas anteriores (sin tipo) no lo traen y salen como antes */-->
+        <tr th:unless="${#strings.isEmpty(PA.v(j, 'TIPO'))}"><td class="e" style="width:30%">TIPO DE PRUEBA</td>
+            <td><table class="ops14" style="width:60%"><tr>
+                <td>ANTIDOPING [[${PA.marcado(j, 'TIPO', 'ANTIDOPING') ? x : o}]]</td>
+                <td>ALCOHOLIMETRÍA [[${PA.marcado(j, 'TIPO', 'ALCOHOLIMETRÍA') ? x : o}]]</td></tr></table></td></tr>
         <tr><td class="e" style="width:30%">RAZÓN DE LA PRUEBA</td>
-            <td th:text="|ALEATORIA ${PA.v(j, 'RAZON') == 'ALEATORIA' ? x : o}    PERIÓDICO ${PA.v(j, 'RAZON') == 'PERIÓDICO' ? x : o}    OTRO ${PA.v(j, 'RAZON') == 'OTRO' ? x : o}|"></td></tr>
+            <!--/* 10-dic-2026 (usuario): opciones repartidas a lo ancho de la casilla (ops14) */-->
+            <td><table class="ops14"><tr><td th:each="r : ${ {'ALEATORIA', 'PERIÓDICO', 'OTRO'} }">[[${r}]] [[${PA.v(j, 'RAZON') == r ? x : o}]]</td></tr></table></td></tr>
         <tr><td class="e">ELEMENTOS A DETECTAR</td>
-            <td><th:block th:each="e : ${ {'AMP', 'COC', 'OPI', 'THC', 'MET', 'BENZO', 'BARB'} }">[[${e}]] [[${PA.marcado(j, 'ELEMENTOS', e) ? x : o}]]&nbsp;&nbsp; </th:block></td></tr>
-        <tr><td class="e">% BASC (PORCENTAJE DE ALCOHOL EN AIRE ESPIRADO)</td><td th:text="${PA.v(j, 'BASC')}"></td></tr>
+            <!--/* 10-dic-2026: sin antidoping, N/A (los elementos son del antidoping); igual el % BASC sin alcoholimetria */-->
+            <td th:if="${PA.seHizo(j, 'ANTIDOPING')}"><table class="ops14"><tr><td th:each="e : ${ {'AMP', 'COC', 'OPI', 'THC', 'MET', 'BENZO', 'BARB'} }">[[${e}]] [[${PA.marcado(j, 'ELEMENTOS', e) ? x : o}]]</td></tr></table></td>
+            <td th:unless="${PA.seHizo(j, 'ANTIDOPING')}">N/A</td></tr>
+        <tr><td class="e">% BASC (PORCENTAJE DE ALCOHOL EN AIRE ESPIRADO)</td><td th:text="${PA.seHizo(j, 'ALCOHOLIMETRÍA') ? PA.v(j, 'BASC') : 'N/A'}"></td></tr>
     </table>
-    <table class="f" style="margin-top:4px">
+    <table class="f bloque14" style="margin-top:4px">
         <tr><td class="e" style="width:30%">¿SE ENCUENTRA BAJO TRATAMIENTO MÉDICO?</td>
-            <td th:text="|SÍ ${PA.v(j, 'TRATAMIENTO') == 'SI' ? x : o}    NO ${PA.v(j, 'TRATAMIENTO') == 'NO' ? x : o}|"></td></tr>
+            <td><table class="ops14" style="width:40%"><tr><td>SÍ [[${PA.v(j, 'TRATAMIENTO') == 'SI' ? x : o}]]</td><td>NO [[${PA.v(j, 'TRATAMIENTO') == 'NO' ? x : o}]]</td></tr></table></td></tr>
         <tr><td class="e">DIAGNÓSTICO ACTUAL</td><td th:text="${PA.v(j, 'DX')}"></td></tr>
         <tr><td class="e">MEDICAMENTO PRESCRITO</td><td th:text="${PA.v(j, 'MEDICAMENTO')}"></td></tr>
         <tr><td class="e">RECETADO POR</td><td th:text="${PA.v(j, 'RECETADO')}"></td></tr>
     </table>
-    <table class="f" style="margin-top:8px">
+    <table class="f bloque14" style="margin-top:8px">
         <tr><td class="sec">AUTORIZACIÓN</td></tr>
         <tr><td style="text-align:justify; padding:6px">CERTIFICO QUE HE LEÍDO Y ENTENDIDO LA HOJA DE CONSENTIMIENTO PARA REALIZAR LA PRUEBA DE
             SUSTANCIAS CONTROLADAS Y AUTORIZO LA TOMA DE MUESTRA DE ORINA O AIRE ESPIRADO, INFORMANDO DE FORMA INMEDIATA EL
             RESULTADO DE ESTA, ASÍ MISMO, AUTORIZO EN CASO DE SER NECESARIO, QUE EL RESULTADO DE METABOLITOS DE SUSTANCIAS SEA
             CONFIRMADO A TRAVES CROMATOGRAFÍA DE GASES O DETERMINACION SANGUINEA DE ALCOHOL.</td></tr>
     </table>
-    <div style="margin:10px auto 0; width:55%; text-align:center; font-size:10px">
+    <div class="firma14" style="margin:10px auto 0; width:55%; text-align:center; font-size:10px">
         <div style="height:46px; display:flex; align-items:flex-end; justify-content:center">
             <img th:if="${d.firmaTrabajador != null}" th:src="${d.firmaTrabajador}" alt="Firma del trabajador" style="max-height:44px"></div>
         <div style="border-top:1px solid #000; font-weight:bold">[[${d.v('nombre')}]] [[${d.v('apellidoP')}]] [[${d.v('apellidoM')}]]</div>
         <div>NOMBRE Y FIRMA DEL TRABAJADOR O CANDIDATO</div>
     </div>
-    <table class="f" style="margin-top:12px">
+    <table class="f bloque14 resp14" style="margin-top:12px">
         <tr><td colspan="4" class="sec">RESPONSABLE DE LA TOMA DE LA MUESTRA</td></tr>
         <tr><td colspan="4" style="text-align:justify; padding:6px">CERTIFICADO QUE LA MUESTRA QUE PRESENTO EL DONANTE ES EN TIEMPO REAL Y
             EN PRESENCIA DE ESTE SE PROPORCIONA RESULTADO</td></tr>
         <tr><td class="e" style="width:18%">FECHA</td>
             <td th:text="${#strings.length(fecha) == 10 ? #strings.substring(fecha, 8, 10) + '/' + #strings.substring(fecha, 5, 7) + '/' + #strings.substring(fecha, 0, 4) : fecha}"></td>
             <td class="e" style="width:18%">HORA</td><td th:text="${PA.v(j, 'HORA')}"></td></tr>
+        <!--/* 10-dic-2026 (VoBo SM): con tipo de prueba, un resultado por prueba (la que no se hizo: N/A). Sin tipo
+             (capturas anteriores) el renglon de siempre: RESULTADO */-->
+        <th:block th:with="conTipo=${!#strings.isEmpty(PA.v(j, 'TIPO'))}">
         <tr><td class="e">LUGAR DE LA RECOLECCIÓN</td><td th:text="${PA.v(j, 'LUGAR')}"></td>
-            <td class="e">RESULTADO</td>
-            <td><b th:text="${PA.v(j, 'RESULTADO')}"></b><th:block th:if="${!#strings.isEmpty(PA.v(j, 'SUSTANCIA'))}"> ([[${PA.v(j, 'SUSTANCIA')}]])</th:block></td></tr>
+            <td class="e" th:text="${conTipo ? 'RESULTADO ANTIDOPING' : 'RESULTADO'}">RESULTADO</td>
+            <td th:if="${PA.seHizo(j, 'ANTIDOPING')}"><b th:text="${PA.v(j, 'RESULTADO')}"></b><th:block th:if="${!#strings.isEmpty(PA.v(j, 'SUSTANCIA'))}"> ([[${PA.v(j, 'SUSTANCIA')}]])</th:block></td>
+            <td th:unless="${PA.seHizo(j, 'ANTIDOPING')}">N/A</td></tr>
+        <tr th:if="${conTipo}"><td class="e"></td><td></td>
+            <td class="e">RESULTADO ALCOHOLIMETRÍA</td>
+            <td><b th:text="${PA.seHizo(j, 'ALCOHOLIMETRÍA') ? PA.v(j, 'RESULTADO_ALC') : 'N/A'}"></b></td></tr>
+        </th:block>
     </table>
-    <div style="margin:10px auto 0; width:55%; text-align:center; font-size:10px">
+    <div class="firma14" style="margin:10px auto 0; width:55%; text-align:center; font-size:10px">
         <div style="height:46px; display:flex; align-items:flex-end; justify-content:center">
             <img th:if="${pruebasFirmaRealizo != null and pruebasFirmaRealizo['EXM_FTSO14'] != null}" th:src="${pruebasFirmaRealizo['EXM_FTSO14']}" alt="Firma de quien realizó" style="max-height:44px"></div>
         <div style="border-top:1px solid #000; font-weight:bold" th:text="${PA.v(j, 'REALIZO')}"></div>

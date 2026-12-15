@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avance Portal de Salud</title>
+<style>
+  :root { --tinta: #1f2937; --suave: #6b7280; --linea: #e5e7eb; --azul: #1f4e78; --verde: #2e7d32; --ambar: #b26a00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ffffff; color: var(--tinta); font: 15px/1.5 "Segoe UI", Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { margin: 0; font-size: 22px; color: var(--azul); }
+  .fecha { color: var(--suave); margin: 2px 0 24px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
+  .kpi { border: 1px solid var(--linea); border-radius: 10px; padding: 14px; text-align: center; }
+  .kpi b { display: block; font-size: 30px; color: var(--azul); }
+  .kpi span { color: var(--suave); font-size: 13px; }
+  .barra { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #f3f4f6; margin: 16px 0 6px; }
+  .barra .prod { background: var(--verde); width: 40%; }
+  .barra .prue { background: #81c784; width: 52%; }
+  .leyenda { font-size: 13px; color: var(--suave); display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+  .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  h2 { font-size: 16px; margin: 24px 0 8px; color: var(--azul); }
+  .nota { color: var(--suave); margin: 0 0 12px; }
+  ol { margin: 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  .quien { font-size: 12px; font-weight: 600; color: var(--ambar); text-transform: uppercase; letter-spacing: .04em; margin-top: 14px; }
+  @media (max-width: 520px) { .kpis { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Portal de Salud · Avance</h1>
+  <p class="fecha">19 de noviembre de 2026</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>86 %</b><span>Avance general</span></div>
+    <div class="kpi"><b>92 %</b><span>Ya programado</span></div>
+    <div class="kpi"><b>8 %</b><span>Bloqueado por terceros</span></div>
+  </div>
+  <div class="barra"><div class="prod"></div><div class="prue"></div></div>
+  <div class="leyenda">
+    <span><i style="background:#2e7d32"></i>En producción 40 %</span>
+    <span><i style="background:#81c784"></i>En pruebas 52 %</span>
+    <span><i style="background:#f3f4f6;border:1px solid #e5e7eb"></i>Bloqueado 8 %</span>
+  </div>
+
+  <h2>Temas bloqueantes</h2>
+  <p class="nota">Lo que falta no depende de programación.</p>
+
+  <div class="quien">Servicio Médico</div>
+  <ol>
+    <li>Diagnósticos: el catálogo CIE-10 completo de la Secretaría de Salud ya está en producción (19-nov, 14,485
+        claves). Falta que Servicio Médico diga cómo capturar un diagnóstico muy específico que no esté en el catálogo:
+        solo catálogo, catálogo + «Especificación», o texto libre (este último no cuenta en las gráficas).</li>
+    <li>Uso del catálogo de 86 «causas de consulta».</li>
+    <li>Antigüedad máxima de las fechas al capturar accidentes e incapacidades. Hoy el portal acepta cualquier año:
+        ya hay en producción una incapacidad con año <b>2923</b> por error de tecleo. La fecha futura ya se bloquea;
+        falta que Servicio Médico diga hasta cuántos años atrás se permite registrar (1, 2 o 5 años).</li>
+    <li>Definición del reporte anual y de pagos al IMSS.</li>
+    <li>Excel de examen periódico: agregar la columna <b>GENERO</b> (hoy se toma del biométrico y, si no la tiene, la
+        gráfica de género lo cuenta como «Sin dato»).</li>
+  </ol>
+
+  <div class="quien">RH</div>
+  <ol start="6">
+    <li>Salario diario integrado (SDI): no existe en la base; sin él no se calculan costos de accidentes e incapacidades.</li>
+  </ol>
+
+  <div class="quien">Definición interna · catálogos de atenciones</div>
+  <ol start="7">
+    <li>Cambiar las causas de la consulta por las 26 de Servicio Médico.</li>
+    <li>Módulo <b>Expediente › Consulta médica</b>: la captura de la consulta no pide <b>ramo</b>, <b>área</b> ni
+        <b>lesión musculoesquelética</b>, que Servicio Médico sí anota en sus Excel. Falta decidir si se agregan esos
+        tres campos.</li>
+    <li>Confirmar el archivo de catálogos vigente (ACUMULADO 12-nov) y los valores extra del portal.</li>
+  </ol>
+</main>
+</body>
+</html>

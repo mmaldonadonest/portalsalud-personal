@@ -211,7 +211,8 @@ public class ExamenDocumentoService {
             return firmaTrabajador;
         }
 
-        public String getAhora() {
+        /** Fecha de elaboracion para el encabezado de cada hoja (10-dic-2026: antes era la de impresion). */
+        public String getElaborado() {
             return ahora;
         }
 
@@ -614,7 +615,8 @@ public class ExamenDocumentoService {
             dictamen = "Apto restringido";
         } else if ("1".equals(limpio(tagValues.get(ExamenService.TAG_DICTAMEN_PENDIENTE)))) {
             // quinto dictamen (25-nov-2026): sin bandera en el WS, vive en su tag
-            dictamen = "Pendiente estudios";
+            // 11-dic-2026 (SM): en el periodico (tipo 2) se llama «Pendiente laboratorio»; misma marca por dentro
+            dictamen = ExamenService.etiquetaPendiente(tipoCrudo);
         }
         String dictamenCodigo = switch (obsRes) {
             case "4", "no_apto" -> "No apto";
@@ -677,12 +679,9 @@ public class ExamenDocumentoService {
         String firma = data.get("SERV_MED_RESULTADO_EXAMEN.FIRMA_DIGITAL");
         String firmaTrabajador = firma != null && firma.startsWith("data:image") ? firma : null;
 
-        // "Impreso:" (29-oct-2026): era "dd/MM/yy, HH:mm a" con la zona del servidor -> en la tarde salia
-        // "15:56 p.m." y, si el Java del servidor esta en UTC, 6 horas adelantado. Se calcula aqui (servidor, no
-        // la PC que imprime), en hora de Mexico y 24 horas, igual que la fecha del consentimiento.
-        return new Documento(v, firmaTrabajador,
-                java.time.ZonedDateTime.now(java.time.ZoneId.of("America/Mexico_City"))
-                        .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        // Encabezado de cada hoja (10-dic-2026, usuario): «Elaborado:» con la fecha del examen, no la de impresion.
+        // Es la misma FECHA_EXAMEN del cuerpo (sin examen en el historico = hoy, decision del 12-nov).
+        return new Documento(v, firmaTrabajador, v.get("FECHA_EXAMEN"));
     }
 
     /** Campos de $user->... del PHP (searchUser) sobre EmpleadoDto. */

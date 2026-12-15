@@ -201,7 +201,7 @@ public class ExpedienteController {
         model.addAttribute("capturo", DocumentoImpresoService.usuarioActual());
         // firmas del medico y de quien elaboro (modulo de firmas, 20-oct-2026)
         formatos.aplicarFirmas(model, "NOTA-CONSULTA", "CONSULTA:" + detalle.consultaRelacionada(), nssLimpio);
-        model.addAttribute("ahora", DocumentoImpresoService.ahora());
+        model.addAttribute("elaborado", DocumentoImpresoService.elaborado(detalle.fechaConsulta()));
         model.addAttribute("auto", auto != null && !auto.isBlank() && !"0".equals(auto));
         return "pages/consulta-documento";
     }
@@ -544,7 +544,7 @@ public class ExpedienteController {
         boolean osteo = com.onest.app.catalog.expediente.service.FisioterapiaService.esFisio(form.getTipoConsulta())
                 || (form.getCausa() != null && CAUSA_OSTEO.matcher(form.getCausa()).find());
         if (osteo && (form.getAreaAnatomica() == null || form.getAreaAnatomica().isBlank())) {
-            return "Con fisioterapia o causa osteomuscular, elige el detalle en «Osteomuscular».";
+            return "Con fisioterapia o causa osteomuscular, elige el detalle en «Lesiones osteomusculares».";
         }
         return null;
     }

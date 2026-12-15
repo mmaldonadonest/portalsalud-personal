@@ -70,6 +70,50 @@ public class EnvioWebhookRepository {
                 + " FROM SERV_MED_INTEGRACION_ENVIO WHERE SOLICITUD_ID = ? ORDER BY ID", MAPPER, solicitudId);
     }
 
+    /**
+     * 14-dic-2026: dictamen que OCR SI recibio (ultimo envio OK del evento de dictamen) por solicitud, para marcar en la
+     * bandeja las que el medico re-finalizo despues del aviso. Sale del cuerpo enviado; sin envio OK no hay entrada.
+     */
+    public java.util.Map<Long, String> dictamenRecibidoPorOcr(java.util.Collection<Long> solicitudIds) {
+        java.util.Map<Long, String> out = new java.util.HashMap<>();
+        List<Long> ids = solicitudIds.stream().filter(i -> i != null && i > 0).distinct().toList();
+        com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+        for (int i = 0; i < ids.size(); i += 900) {
+            List<Long> parte = ids.subList(i, Math.min(ids.size(), i + 900));
+            String in = String.join(",", java.util.Collections.nCopies(parte.size(), "?"));
+            jdbc.query("SELECT SOLICITUD_ID, CUERPO FROM SERV_MED_INTEGRACION_ENVIO e WHERE e.ESTATUS = 'OK' AND e.EVENTO = ?"
+                    + " AND e.SOLICITUD_ID IN (" + in + ") AND e.ID = (SELECT MAX(x.ID) FROM SERV_MED_INTEGRACION_ENVIO x"
+                    + " WHERE x.SOLICITUD_ID = e.SOLICITUD_ID AND x.ESTATUS = 'OK' AND x.EVENTO = e.EVENTO)", rs -> {
+                        try {
+                            var nodo = json.readTree(rs.getString("CUERPO")).get("dictamen");
+                            if (nodo != null && !nodo.isNull()) {
+                                out.put(rs.getLong("SOLICITUD_ID"), nodo.asText());
+                            }
+                        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+                            // cuerpo ilegible: sin marca para esa fila
+                        }
+                    }, java.util.stream.Stream.concat(java.util.stream.Stream.of(OcrWebhookService.EVENTO), parte.stream()).toArray());
+        }
+        return out;
+    }
+
+    /**
+     * 14-dic-2026 (segundo aviso): saca de la cola los envios todavia sin mandar de la solicitud. Si se quedaran, el
+     * job mandaria el cuerpo viejo (PENDIENTE_ESTUDIOS) DESPUES del dictamen nuevo y en OCR «el ultimo gana».
+     * Se marcan AGOTADO (el CHECK de la tabla no tiene otro estado terminal) con el motivo en RESPUESTA.
+     */
+    public int anularPendientes(long solicitudId, String evento, String motivo) {
+        return jdbc.update("UPDATE SERV_MED_INTEGRACION_ENVIO SET ESTATUS = 'AGOTADO', RESPUESTA = ?, ENVIADO_AT = SYSTIMESTAMP"
+                + " WHERE SOLICITUD_ID = ? AND EVENTO = ? AND ESTATUS = 'PENDIENTE'", motivo, solicitudId, evento);
+    }
+
+    /** Hay un envio mas nuevo del mismo evento para la solicitud: un reintento del viejo ya no debe programarse. */
+    public boolean hayPosterior(long solicitudId, String evento, long id) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM SERV_MED_INTEGRACION_ENVIO WHERE SOLICITUD_ID = ? AND EVENTO = ? AND ID > ?",
+                Integer.class, solicitudId, evento, id);
+        return n != null && n > 0;
+    }
+
     public void resultado(long id, String estatus, Integer httpCode, String respuesta) {
         String r = respuesta == null ? null : respuesta.substring(0, Math.min(2000, respuesta.length()));
         jdbc.update("UPDATE SERV_MED_INTEGRACION_ENVIO SET ESTATUS = ?, HTTP_CODE = ?, RESPUESTA = ?, ENVIADO_AT = SYSTIMESTAMP WHERE ID = ?",

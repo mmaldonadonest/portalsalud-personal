@@ -1,0 +1,144 @@
+diff --git a/src/main/java/com/onest/app/catalog/exameninicial/web/ExamenInicialBandejaController.java b/src/main/java/com/onest/app/catalog/exameninicial/web/ExamenInicialBandejaController.java
+index 8ce0d4c..80112a5 100644
+--- a/src/main/java/com/onest/app/catalog/exameninicial/web/ExamenInicialBandejaController.java
++++ b/src/main/java/com/onest/app/catalog/exameninicial/web/ExamenInicialBandejaController.java
+@@ -26,11 +26,14 @@ public class ExamenInicialBandejaController {
+ 
+     private final SolicitudExamenService solicitudes;
+     private final com.onest.app.catalog.exameninicial.repository.ExamenBorradorRepository borradores;
++    private final com.onest.app.catalog.predio.service.PredioService predios;
+ 
+     public ExamenInicialBandejaController(SolicitudExamenService solicitudes,
+-                                          com.onest.app.catalog.exameninicial.repository.ExamenBorradorRepository borradores) {
++                                          com.onest.app.catalog.exameninicial.repository.ExamenBorradorRepository borradores,
++                                          com.onest.app.catalog.predio.service.PredioService predios) {
+         this.solicitudes = solicitudes;
+         this.borradores = borradores;
++        this.predios = predios;
+     }
+ 
+     @GetMapping("/examen-inicial/bandeja")
+@@ -40,6 +43,8 @@ public class ExamenInicialBandejaController {
+                           @RequestParam(name = "desde", required = false) String desde,
+                           @RequestParam(name = "hasta", required = false) String hasta,
+                           @RequestParam(name = "origen", required = false) String origen,
++                          @RequestParam(name = "cuenta", required = false) String cuenta,
++                          @RequestParam(name = "predio", required = false) String predio,
+                           Model model) {
+         List<SolicitudExamen> lista = new java.util.ArrayList<>();
+         boolean disponible = true;
+@@ -66,6 +71,45 @@ public class ExamenInicialBandejaController {
+         lista.sort(java.util.Comparator.<SolicitudExamen>comparingInt(s -> orden.getOrDefault(s.estatus(), 4))
+                 .thenComparing(s -> s.createdAt() == null ? java.time.LocalDateTime.MIN : s.createdAt(),
+                         java.util.Comparator.reverseOrder()));
++
++        // 7-dic-2026 (SM): filtros por cuenta y por predio. La cuenta ya viene en la solicitud (OCR la saca del
++        // mismo getCuentas = biometrico_cuenta_SAP); el predio no viaja en la solicitud, se cruza de la cuenta con
++        // el catalogo administrable (/admin/predios, PredioService). Se filtra en memoria sobre la lista ya armada.
++        // Cuentas presentes (para el desplegable) ANTES de filtrar, para poder cambiar de seleccion.
++        // Cada cuenta se guarda con el predio al que pertenece, para que la pantalla enlace los dos
++        // desplegables: al elegir un predio, solo se ven sus cuentas (data-predio en cada opcion).
++        java.util.LinkedHashMap<String, String> cuentasPredio = new java.util.LinkedHashMap<>();
++        lista.stream().map(SolicitudExamen::cuenta).filter(c -> c != null && !c.isBlank()).map(String::trim)
++                .distinct().sorted(String.CASE_INSENSITIVE_ORDER)
++                .forEach(c -> {
++                    String pn = "";
++                    try {
++                        pn = predios.predioFinoPorCuenta(c).map(p -> p.predioNombre()).orElse("");
++                    } catch (RuntimeException ex) {
++                        pn = "";
++                    }
++                    cuentasPredio.put(c, pn);
++                });
++        java.util.List<com.onest.app.catalog.predio.dto.PredioDto> catalogoPredios = java.util.List.of();
++        try {
++            catalogoPredios = predios.listarPredios();
++        } catch (RuntimeException ex) {
++            // si el ORDS de predios no responde, la bandeja sigue; solo no habra desplegable de predio
++        }
++        String cta = cuenta == null ? "" : cuenta.trim();
++        String prd = predio == null ? "" : predio.trim();
++        if (!cta.isEmpty()) {
++            lista.removeIf(s -> !cta.equalsIgnoreCase(s.cuenta() == null ? "" : s.cuenta().trim()));
++        }
++        if (!prd.isEmpty()) {
++            try {
++                lista.removeIf(s -> predios.predioFinoPorCuenta(s.cuenta())
++                        .map(p -> !prd.equalsIgnoreCase(p.predioNombre())).orElse(true));
++            } catch (RuntimeException ex) {
++                // ORDS de predios caido: no se puede cruzar; se deja la lista sin filtrar por predio
++            }
++        }
++
+         long pendientes = lista.stream().filter(s -> SolicitudExamen.PENDIENTE.equals(s.estatus())).count();
+         long enCaptura = lista.stream().filter(s -> SolicitudExamen.EN_CAPTURA.equals(s.estatus())).count();
+         model.addAttribute("solicitudes", lista);
+@@ -78,6 +122,10 @@ public class ExamenInicialBandejaController {
+         model.addAttribute("desde", desde == null ? "" : desde);
+         model.addAttribute("hasta", hasta == null ? "" : hasta);
+         model.addAttribute("origen", org);
++        model.addAttribute("cuenta", cta);
++        model.addAttribute("predio", prd);
++        model.addAttribute("cuentasPredio", cuentasPredio);
++        model.addAttribute("catalogoPredios", catalogoPredios);
+         model.addAttribute("usuarioActual", usuarioActual());
+         return "pages/examen-inicial-bandeja";
+     }
+diff --git a/src/main/resources/templates/pages/examen-inicial-bandeja.html b/src/main/resources/templates/pages/examen-inicial-bandeja.html
+index e8d36f6..76262fa 100644
+--- a/src/main/resources/templates/pages/examen-inicial-bandeja.html
++++ b/src/main/resources/templates/pages/examen-inicial-bandeja.html
+@@ -77,6 +77,25 @@
+                     <label class="form-label fs-xs text-muted mb-1">Hasta</label>
+                     <input type="date" class="form-control form-control-sm" name="hasta" th:value="${hasta}">
+                 </div>
++                <!--/* 7-dic-2026 (SM): Predio sale de cruzar la cuenta con el catalogo /admin/predios; Cuenta son las
++                     que ya trae la solicitud (OCR, mismo getCuentas). No tocan OCR ni la base. */-->
++                <div class="col-6 col-md-2">
++                    <label class="form-label fs-xs text-muted mb-1">Predio</label>
++                    <select class="form-select form-select-sm" name="predio" id="bandejaPredio" onchange="bandejaCuentasDelPredio()">
++                        <option value="" th:selected="${predio == ''}">Todos</option>
++                        <option th:each="p : ${catalogoPredios}" th:value="${p.nombre}"
++                                th:selected="${predio == p.nombre}" th:text="${p.nombre}">Predio</option>
++                    </select>
++                </div>
++                <div class="col-6 col-md-2">
++                    <label class="form-label fs-xs text-muted mb-1">Cuenta</label>
++                    <!--/* cada opcion lleva data-predio: al elegir un predio, el JS deja solo sus cuentas */-->
++                    <select class="form-select form-select-sm" name="cuenta" id="bandejaCuenta">
++                        <option value="" data-predio="" th:selected="${cuenta == ''}">Todas</option>
++                        <option th:each="e : ${cuentasPredio}" th:value="${e.key}" th:attr="data-predio=${e.value}"
++                                th:selected="${cuenta == e.key}" th:text="${e.key}">Cuenta</option>
++                    </select>
++                </div>
+                 <div class="col-12 col-md-1 d-flex gap-1">
+                     <button type="submit" class="btn btn-sm btn-primary flex-fill"><i class="ri-search-line"></i></button>
+                     <a th:href="@{/examen-inicial/bandeja}" href="/examen-inicial/bandeja" class="btn btn-sm btn-outline-secondary" title="Limpiar filtros"><i class="ri-close-line"></i></a>
+@@ -178,6 +197,27 @@
+                 }
+             };
+         })();
++
++        // Enlaza Predio -> Cuenta: al elegir un predio, el desplegable de Cuenta deja solo las cuentas de ese
++        // predio (cada opcion trae data-predio). Si la cuenta elegida no es de ese predio, se limpia.
++        function bandejaCuentasDelPredio() {
++            var predio = document.getElementById('bandejaPredio');
++            var cuenta = document.getElementById('bandejaCuenta');
++            if (!predio || !cuenta) { return; }
++            var pred = predio.value;
++            Array.prototype.forEach.call(cuenta.options, function (op) {
++                if (!op.value) { return; }                 // "Todas" siempre visible
++                var dp = op.getAttribute('data-predio') || '';
++                var mostrar = (pred === '' || dp === pred);
++                op.hidden = !mostrar;
++                op.disabled = !mostrar;
++            });
++            // si la cuenta seleccionada ya no corresponde al predio, regresa a "Todas"
++            var sel = cuenta.options[cuenta.selectedIndex];
++            if (sel && sel.value && sel.hidden) { cuenta.value = ''; }
++        }
++        // aplica el filtro al cargar (respeta el predio que venga en la URL)
++        document.addEventListener('DOMContentLoaded', bandejaCuentasDelPredio);
+     </script>
+ </th:block>
+ </body>

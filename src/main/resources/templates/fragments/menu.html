@@ -30,14 +30,19 @@
         <th:block th:with="verAntidoping=${menusPermitidos == null or menusPermitidos.contains('ANTIDOPING_SELECCION')},
                            verConsumibles=${menusPermitidos == null or menusPermitidos.contains('CONSUMIBLES')},
                            verCausas=${menusPermitidos == null or menusPermitidos.contains('CAUSAS_CONSULTA')},
-                           verBandeja=${menusPermitidos == null or menusPermitidos.contains('EXAMEN_INICIAL_BANDEJA')}">
+                           verBandeja=${menusPermitidos == null or menusPermitidos.contains('EXAMEN_INICIAL_BANDEJA')},
+                           verCartas=${menusPermitidos == null or menusPermitidos.contains('CARTAS_COMPROMISO')}">
         <div class="nav-group"
-             th:if="${verAntidoping or verConsumibles or verCausas or verBandeja}"
-             th:classappend="${currentPath == '/antidoping-seleccion' or currentPath == '/consumibles' or currentPath == '/causas-consulta' or currentPath == '/examen-inicial/bandeja'} ? ' show' : ''">
+             th:if="${verAntidoping or verConsumibles or verCausas or verBandeja or verCartas}"
+             th:classappend="${currentPath == '/antidoping-seleccion' or currentPath == '/consumibles' or currentPath == '/causas-consulta' or currentPath == '/examen-inicial/bandeja' or currentPath == '/cartas-compromiso'} ? ' show' : ''">
             <a href="javascript:void(0)" class="nav-label">Exámenes</a>
             <ul class="nav nav-sidebar">
                 <li class="nav-item" th:if="${verBandeja}">
                     <a th:href="@{/examen-inicial/bandeja}" href="/examen-inicial/bandeja" class="nav-link" th:classappend="${currentPath == '/examen-inicial/bandeja'} ? ' active' : ''"><i class="ri-inbox-line"></i> <span>Exámenes iniciales</span></a>
+                </li>
+                <!-- 15-dic-2026: seguimiento de la carta compromiso FT-SO-25 (medico y enfermero, menu CARTAS_COMPROMISO) -->
+                <li class="nav-item" th:if="${verCartas}">
+                    <a th:href="@{/cartas-compromiso}" href="/cartas-compromiso" class="nav-link" th:classappend="${currentPath == '/cartas-compromiso'} ? ' active' : ''"><i class="ri-file-shield-2-line"></i> <span>Cartas compromiso</span></a>
                 </li>
                 <li class="nav-item" th:if="${verAntidoping}">
                     <a th:href="@{/antidoping-seleccion}" href="/antidoping-seleccion" class="nav-link" th:classappend="${currentPath == '/antidoping-seleccion'} ? ' active' : ''"><i class="ri-shuffle-line"></i> <span>Antidoping - Selección</span></a>

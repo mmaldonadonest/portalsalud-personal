@@ -91,10 +91,10 @@
                     avanzaCon: '#examenAccordion' }),
                 { el: '#examenTipoArriba', titulo: 'Tipo de examen', texto: 'El tipo define el formato que se imprime (FT-SO-04, 13, 16, 17, 18, 19 o 20). Si lo cambias, guárdalo aquí mismo.', siNoEsta: 'Abre el módulo «Examen Medico».' },
                 { el: '[data-url*="examen/imprimir"]', titulo: 'Imprimir el examen', texto: 'Abre el expediente del examen en otra pestaña, con el encabezado 2026 y el consentimiento FT-SO-11, listo para imprimir o guardar como PDF.' },
-                { el: 'select[name="SERV_MED_RESULTADO_EXAMEN.DICTAMEN"]', titulo: 'Dictamen y carta compromiso', texto: 'Con «Apto condicionado» o «Apto restringido», al guardar el examen se activa aquí el botón de la carta compromiso (FT-SO-25). La condición a cumplir son las observaciones.',
+                { el: '#examenAccordion .exini-dictamen', titulo: 'Dictamen y carta compromiso', texto: 'Elige el dictamen con su botón. Abajo está el botón para imprimir la carta compromiso (FT-SO-25); la condición a cumplir son las observaciones.',
                     siNoEsta: 'Abre la sección «Resultado del examen» (o pulsa «Abrir todo») para seguir.' },
-                { el: 'button[onclick^="exAbrirCertificacion"]', titulo: 'Dictamen de certificación (FT-SO-31)', texto: 'Solo si el cliente lo pide: marcas la aptitud para 10 tipos de trabajo, se expide con vigencia de 1 año y queda en el historial.',
-                    siNoEsta: 'Abre la sección «Resultado del examen» para ver este botón.' },
+                { el: '#examenAccordion .ex-ftso31', titulo: 'Dictamen de certificación (FT-SO-31)', texto: 'Solo si el cliente lo pide: con «Sí» marcas la aptitud para 10 tipos de trabajo y «Expedir e imprimir» lo guarda con vigencia de 1 año (queda en el historial).',
+                    siNoEsta: 'Abre la sección «Resultado del examen» para ver esta pregunta.' },
                 { el: '#examenGuardarBtn', titulo: 'Guardar el examen', texto: 'Guarda lo capturado. Quien guarda el examen es quien sale en «Elaboró» en los impresos, con su firma si la registró.' }
             ]
         },

@@ -154,7 +154,7 @@ public class IncapacidadController {
         model.addAttribute("capturo", DocumentoImpresoService.usuarioActual());
         // firmas del medico y de quien elaboro (modulo de firmas, 20-oct-2026)
         formatos.aplicarFirmas(model, "INCAPACIDAD", "INCAPACIDAD:" + detalle.urlArchivos(), nssLimpio);
-        model.addAttribute("ahora", DocumentoImpresoService.ahora());
+        model.addAttribute("elaborado", DocumentoImpresoService.elaborado(detalle.fechaConsulta()));
         model.addAttribute("auto", auto != null && !auto.isBlank() && !"0".equals(auto));
         return "pages/incapacidad-documento";
     }

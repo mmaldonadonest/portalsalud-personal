@@ -44,6 +44,7 @@ public class ExamenController {
     private final com.onest.app.catalog.predio.service.PredioService predios;
     private final com.onest.app.catalog.formato.service.HtmlPdfService htmlPdf;
     private final com.onest.app.catalog.examen.service.ExamenPdfService examenPdf;
+    private final com.onest.app.catalog.cartacompromiso.service.CartaCompromisoService cartas;
 
     /**
      * FT-SO-31 Dictamen de certificacion de aptitud medica laboral (20-oct-2026, formato B "opcional"):
@@ -151,7 +152,9 @@ public class ExamenController {
             com.onest.app.catalog.examen.service.CertificacionAptitudService certificacion,
             com.onest.app.catalog.predio.service.PredioService predios,
             com.onest.app.catalog.formato.service.HtmlPdfService htmlPdf,
-            com.onest.app.catalog.examen.service.ExamenPdfService examenPdf) {
+            com.onest.app.catalog.examen.service.ExamenPdfService examenPdf,
+            com.onest.app.catalog.cartacompromiso.service.CartaCompromisoService cartas) {
+        this.cartas = cartas;
         this.htmlPdf = htmlPdf;
         this.examenPdf = examenPdf;
         this.certificacion = certificacion;
@@ -290,6 +293,7 @@ public class ExamenController {
         // una hoja mas del impreso (y del PDF que se archiva en Historico E.M.). El boton suelto sigue igual.
         if ("SI".equalsIgnoreCase(d.v(com.onest.app.catalog.examen.service.ExamenService.TAG_CARTA_COMPROMISO).trim())) {
             model.addAttribute("ftso25Enc", formatos.encabezado("FT-SO-25"));
+            model.addAttribute("cartaSeg", cartaSeguimiento(nssLimpio, d));
         }
         model.addAttribute("auto", auto != null && !auto.isBlank() && !"0".equals(auto));
         // Post incapacidad (tipo 4) usa la misma plantilla: ella cambia las hojas del FT-SO-04 por la del FT-SO-13
@@ -316,9 +320,24 @@ public class ExamenController {
         }
         model.addAttribute("d", d);
         model.addAttribute("enc", formatos.encabezado("FT-SO-25"));
+        model.addAttribute("cartaSeg", cartaSeguimiento(nssLimpio, d));
         formatos.aplicarFirmas(model, "FT-SO-25", registroExamen(nssLimpio, d), nssLimpio);
         model.addAttribute("auto", auto != null && !auto.isBlank() && !"0".equals(auto));
         return "pages/formato-ft-so-25";
+    }
+
+    /**
+     * 15-dic-2026: verificacion del modulo «Cartas compromiso» para marcar CUMPLIÓ en el impreso, o null. Solo la
+     * carta del ULTIMO examen cerrado y solo si su fecha es la que trae el examen que se imprime: un examen nuevo
+     * aun sin cerrar no hereda el «Cumplió» de la carta anterior.
+     */
+    private com.onest.app.catalog.cartacompromiso.service.CartaCompromisoService.Carta cartaSeguimiento(
+            String nss, ExamenDocumentoService.Documento d) {
+        String fechaTag = d.v(ExamenService.TAG_CARTA_FECHA).trim();
+        return cartas.cartaDelUltimoExamen(nss)
+                .filter(c -> c.cumplio() != null && c.fechaCumplimiento() != null
+                        && c.fechaCumplimiento().toString().equals(fechaTag))
+                .orElse(null);
     }
 
     /**
@@ -416,10 +435,44 @@ public class ExamenController {
             // ayudas del formato EMLE (FT-SO-17 / FT-SO-04) para la exploracion
             model.addAttribute("ayudas", com.onest.app.catalog.examen.service.AyudasFormato.AYUDAS);
             model.addAttribute("conAyuda", com.onest.app.catalog.examen.service.AyudasFormato.alguno(items));
+            model.addAttribute("tipoExamen", examenService.tipoExamenGuardado(nss));
+            ftso31Captura(seccion, nss).forEach(model::addAttribute);
             return "fragments/examen-seccion :: seccion";
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
+    }
+
+    /**
+     * 11-dic-2026 (usuario): la captura del FT-SO-31 que se despliega con «Sí» en el Resultado del examen, como el EMNI.
+     * Se prellena con el ultimo dictamen expedido (aptitudes, especificaciones y centro) o, la primera vez, con el
+     * centro de trabajo de la cuenta, igual que la pagina del FT-SO-31. Solo para esa seccion (consulta el empleado).
+     */
+    private Map<String, Object> ftso31Captura(String seccion, String nss) {
+        if (!"Resultado del examen".equals(seccion)) {
+            return Map.of();
+        }
+        String nssLimpio = nss == null ? "" : nss.trim();
+        Map<String, String> ultimo;
+        try {
+            ultimo = certificacion.leer(nssLimpio, null);
+        } catch (RuntimeException ex) {
+            ultimo = new LinkedHashMap<>();
+        }
+        String centro = ultimo.get("CENTRO");
+        if (centro == null) {
+            try {
+                centro = certificacion.centroDeTrabajo(nssSearchService.findByNss(nssLimpio)
+                        .map(r -> r.empleado() == null ? "" : r.empleado().cuenta()).orElse(""));
+            } catch (RuntimeException ex) {
+                centro = "";
+            }
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("ftso31", ultimo);
+        m.put("ftso31Centro", centro);
+        m.put("ftso31Trabajos", com.onest.app.catalog.examen.service.CertificacionAptitudService.TRABAJOS);
+        return m;
     }
 
     /** Nombre de campo -> valor, para el odontograma compartido con el examen inicial (16-oct-2026). */
@@ -442,6 +495,7 @@ public class ExamenController {
         Map<String, String> html = new LinkedHashMap<>();
         // C-075: tipo y foto del EMNI se leen una vez para todas las secciones
         var emni = precarga.contextoEmni(nss);
+        String tipoExamen = examenService.tipoExamenGuardado(nss);
         for (Map.Entry<String, java.util.List<com.onest.app.catalog.examen.dto.ExamItem>> e : examenService.itemsDeTodas(nss).entrySet()) {
             org.thymeleaf.context.Context ctx = new org.thymeleaf.context.Context(new java.util.Locale("es", "MX"));
             var comp = precarga.complementoEmni(e.getKey(), precarga.aplicar(e.getKey(), e.getValue(), nss), emni);
@@ -453,6 +507,8 @@ public class ExamenController {
             ctx.setVariable("valores", valores(items));
             ctx.setVariable("ayudas", com.onest.app.catalog.examen.service.AyudasFormato.AYUDAS);
             ctx.setVariable("conAyuda", com.onest.app.catalog.examen.service.AyudasFormato.alguno(items));
+            ctx.setVariable("tipoExamen", tipoExamen);
+            ftso31Captura(e.getKey(), nss).forEach(ctx::setVariable);
             html.put(e.getKey(), templateEngine.process("fragments/examen-seccion", java.util.Set.of("seccion"), ctx));
         }
         return html;

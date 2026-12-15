@@ -195,7 +195,11 @@ public class FileStoreController {
      */
     public record HistorialItem(java.time.LocalDateTime fecha, boolean conHora, String origen, String examen,
                                 String dictamen, String detalle, Long archivoId, String archivoNombre,
-                                boolean pdfPortal) {
+                                boolean pdfPortal, int versiones, boolean versionAnterior) {
+        public HistorialItem(java.time.LocalDateTime fecha, boolean conHora, String origen, String examen,
+                             String dictamen, String detalle, Long archivoId, String archivoNombre, boolean pdfPortal) {
+            this(fecha, conHora, origen, examen, dictamen, detalle, archivoId, archivoNombre, pdfPortal, 0, false);
+        }
     }
 
     /**
@@ -219,6 +223,7 @@ public class FileStoreController {
             return items;
         }
         java.util.List<String> faltan = new java.util.ArrayList<>();
+        java.util.List<HistorialItem> anterioresInicial = new java.util.ArrayList<>();
         try {
             java.util.Map<java.time.LocalDate, ExamenHistoricoRepository.Registro> porDia = new java.util.LinkedHashMap<>();
             for (ExamenHistoricoRepository.Registro r : examenesPortal.listar(nss, 500)) {
@@ -231,15 +236,31 @@ public class FileStoreController {
             } catch (DataAccessException ex) {
                 log.warn("[expediente] sin PDF guardados de examenes: {}", ex.getMessage());
             }
+            // 10-dic-2026: el EMNI es uno por NSS; si se modifica otro dia, cada cierre deja su fila y en la lista
+            // parecian examenes distintos. Solo se lista el vigente (el mas reciente); los anteriores se conservan
+            // para auditoria y se ven, con su PDF, desde «Ver versiones anteriores» del vigente
+            long inicialesTotal = porDia.values().stream()
+                    .filter(r -> ExamenHistoricoRepository.ORIGEN_INICIAL.equals(r.origen())).count();
             boolean primero = true;
+            boolean inicialVisto = false;
             for (ExamenHistoricoRepository.Registro r : porDia.values()) {
+                boolean inicial = ExamenHistoricoRepository.ORIGEN_INICIAL.equals(r.origen());
                 String tipoEx = r.tipoExamen() == null ? null : TIPO_PORTAL.getOrDefault(r.tipoExamen().trim(), r.tipoExamen());
-                String examen = (tipoEx == null ? "Examen médico" : tipoEx)
-                        + (ExamenHistoricoRepository.ORIGEN_INICIAL.equals(r.origen()) ? " (examen inicial)" : "");
+                String examen = (tipoEx == null ? "Examen médico" : tipoEx) + (inicial ? " (examen inicial)" : "");
                 String detalle = r.usuario() == null || r.usuario().isBlank() ? null : "Capturó " + r.usuario();
                 var pdf = pdfs.get(r.id());
+                Long pdfId = pdf == null ? null : pdf.meta().id();
+                String pdfNombre = pdf == null ? null : pdf.meta().name();
+                if (inicial && inicialVisto) {
+                    anterioresInicial.add(new HistorialItem(r.fechaExamen(), true, ORIGEN_PORTAL, examen + " · versión anterior",
+                            dictamen(r.dictamen()), detalle == null ? "Reemplazada por la versión vigente" : detalle + " · Reemplazada por la versión vigente",
+                            pdfId, pdfNombre, false, 0, true));
+                    continue;
+                }
+                int versiones = inicial ? (int) (inicialesTotal - 1) : 0;
+                inicialVisto |= inicial;
                 items.add(new HistorialItem(r.fechaExamen(), true, ORIGEN_PORTAL, examen, dictamen(r.dictamen()), detalle,
-                        pdf == null ? null : pdf.meta().id(), pdf == null ? null : pdf.meta().name(), primero));
+                        pdfId, pdfNombre, primero, versiones, false));
                 primero = false;
             }
         } catch (DataAccessException ex) {
@@ -294,6 +315,15 @@ public class FileStoreController {
         model.addAttribute("conExcel", vista != null);
         items.sort(java.util.Comparator.comparing(HistorialItem::fecha,
                 java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        // Las versiones anteriores del EMNI van justo debajo del vigente (ocultas hasta que se pidan), no en su fecha
+        if (!anterioresInicial.isEmpty()) {
+            for (int i = 0; i < items.size(); i++) {
+                if (items.get(i).versiones() > 0) {
+                    items.addAll(i + 1, anterioresInicial);
+                    break;
+                }
+            }
+        }
         return items;
     }
 

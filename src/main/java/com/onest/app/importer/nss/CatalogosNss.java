@@ -78,8 +78,11 @@ public final class CatalogosNss {
         CATALOGOS.put("RESULTADO_PRUEBA", List.of("NEGATIVO", "POSITIVO"));
         CATALOGOS.put("SUSTANCIA", List.of("AMF", "BARB", "BENZO", "COC", "LSD", "MET", "OPI", "PVC", "THC",
                 "SOLVENTE", "OTRO"));
+        // 11-dic-2026: SDPA y REHABILITACION vienen en los formatos de SM «ANTIDOPING 2026» y «ALCOHOLIMETRIA 2026»
+        // (el catalogo de SM manda): SDPA = negativo sin hallazgos (1,596 renglones), REHABILITACION = positivo que
+        // sigue laborando en tratamiento (8)
         CATALOGOS.put("CONCLUSION_ANTIDOPING", List.of("N/A", "CAPA", "NO INTERESADO / BAJA", "NO CONTRATADO",
-                "RECAIDA"));
+                "RECAIDA", "SDPA", "REHABILITACION"));
         CATALOGOS.put("STATUS_ANTIDOPING", List.of("LABORANDO", "BAJA / NO CONTRATADO"));
 
         // 12-oct-2026: maternidad

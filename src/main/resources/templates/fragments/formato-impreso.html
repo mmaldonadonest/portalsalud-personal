@@ -89,5 +89,14 @@
          registrando cada impresion con firma (SERV_MED_FIRMA_IMPRESO) como bitacora interna. */-->
 </th:block>
 
+<!-- 15-dic-2026 (SM: «que este todo encuadrado»): la misma firma de quien elaboro, pero con el formato de las demas
+     firmas (espacio, linea, titulo y nombre) para ir en la misma fila. Mismos datos que «elaboro»; por ahora solo la
+     usa el pase de salida FT-SO-02 (los demas formatos siguen con el renglon «Elaboró ... Firma»). -->
+<div th:fragment="firmaElaboro" class="firma">
+    <div class="espacio"><img th:if="${elaboro != null and elaboro.firmaDataUri != null}" th:src="${elaboro.firmaDataUri}" alt="Firma"></div>
+    <div class="linea">Elaboró</div>
+    <div class="sub" th:text="${elaboro != null and !#strings.isEmpty(elaboro.nombre)} ? ${elaboro.nombre} : (${currentUserName} ?: '')">Usuario</div>
+</div>
+
 </body>
 </html>

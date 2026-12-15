@@ -70,6 +70,17 @@ public class MedTagRepository {
                 nss, "%" + suffix);
     }
 
+    /**
+     * Como ultimoGuardado, pero sin lo migrado del PHP (CREATED_BY = 'ETL_LEGACY'): su CREATED_AT es la fecha de la
+     * corrida del ETL (1-oct-2026), no la de captura. null = nunca se guardo desde el portal.
+     */
+    public java.time.LocalDateTime ultimoGuardadoPortal(String nss, String suffix) {
+        return jdbc.query("SELECT MAX(CREATED_AT) FROM SERV_MED_TAG WHERE NSS = ? AND TYPE LIKE ?"
+                        + " AND (CREATED_BY IS NULL OR CREATED_BY <> 'ETL_LEGACY')",
+                rs -> rs.next() && rs.getTimestamp(1) != null ? rs.getTimestamp(1).toLocalDateTime() : null,
+                nss, "%" + suffix);
+    }
+
     public void upsert(String nss, String type, String content, String tagGroup, String createdBy) {
         jdbc.update("DELETE FROM SERV_MED_TAG WHERE NSS = ? AND TYPE = ?", nss, type);
         jdbc.update(connection -> {

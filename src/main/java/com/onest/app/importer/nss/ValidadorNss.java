@@ -192,7 +192,7 @@ public final class ValidadorNss {
             }
         }
         ValidadorNss mejor = null;
-        for (LayoutNss l : LayoutNss.values()) {
+        for (LayoutNss l : LayoutNss.activos()) {
             Map<CampoNss, Integer> idx = new LinkedHashMap<>();
             Map<CampoNss, String> enc = new LinkedHashMap<>();
             boolean completo = true;
@@ -237,7 +237,7 @@ public final class ValidadorNss {
     public static String faltantes(List<String> encabezados) {
         List<String> claves = encabezados.stream().map(h -> h == null ? "" : CatalogosNss.clave(h)).toList();
         StringBuilder sb = new StringBuilder();
-        for (LayoutNss l : LayoutNss.values()) {
+        for (LayoutNss l : LayoutNss.activos()) {
             List<String> faltan = l.campos().stream()
                     .filter(c -> !c.puedeFaltar())
                     .filter(c -> c.encabezadosAceptados().stream().noneMatch(e -> claves.contains(CatalogosNss.clave(e))))
@@ -310,7 +310,9 @@ public final class ValidadorNss {
                 // 3-dic-2026: en ATENCIONES un #N/A (formula sin dato en las atenciones sin persona) se toma como
                 // «sin dato»; el obligatorio lo decide despues (opcionalSiSinPersona). En los demas layouts un error
                 // de Excel sigue rechazando el renglon (apellido #VALUE! de «2 EXAMEN NUEVO INGRESO», 19-nov).
-                if (layout == LayoutNss.ATENCIONES) {
+                // 14-dic-2026: lo mismo en alcoholimetria/antidoping 2026: los externos (NSS en ceros) traen CUENTA y
+                // PUESTO en #N/A; con NSS real el biometrico llena lo que quede vacio
+                if (layout == LayoutNss.ATENCIONES || layout.tipoPruebaFijo() != null) {
                     v = "";
                 } else {
                     errores.add(new Error(fila.numero(), enc(c), v.replaceFirst("^ERROR:", ""),
@@ -414,6 +416,9 @@ public final class ValidadorNss {
                         "negativo con sustancia marcada (" + String.join(", ", marcadas) + ")"));
             }
         }
+        if (layout.tipoPruebaFijo() != null) {
+            reglasPrueba2026(fila, valores, errores, avisos);
+        }
         // Medicamentos: el mes viene como nombre y el ano aparte (en el Excel original el mes es un
         // encabezado de texto); la FECHA que usan el reemplazo y las graficas es el dia 1 de ese mes.
         if (layout == LayoutNss.MEDICAMENTOS && valores.get("MES") != null && valores.get("ANIO") != null) {
@@ -425,6 +430,90 @@ public final class ValidadorNss {
             }
         }
         return new Resultado(errores.isEmpty() ? new Registro(fila.numero(), valores) : null, errores, avisos);
+    }
+
+    /** Sustancias que caben en un antidoping 2026: la de SUBSTANCIA y las 3 columnas sin encabezado de junto. */
+    private static final int SUSTANCIAS_2026 = 4;
+
+    /**
+     * Formatos de SM 2026 de antidoping y alcoholimetria (11-dic-2026). Sin NSS en el archivo: entra en ceros (sin
+     * persona) y el tipo de prueba es el del layout. Ademas:
+     * <ul>
+     *   <li>MES: si no cuadra con la FECHA, entra con la FECHA y se avisa (las graficas van por la FECHA).</li>
+     *   <li>Antidoping: hasta 4 sustancias, la primera bajo SUBSTANCIA y las otras en las 3 columnas SIN encabezado de
+     *       junto (asi viene el formato). Se juntan en SUSTANCIA («AMF, MET») como el layout anterior; una que no es
+     *       del catalogo rechaza el renglon.</li>
+     *   <li>Alcoholimetria: el motivo de la prueba viene en la columna SIN encabezado despues de STATUS; va a
+     *       OBSERVACIONES, como en el antidoping 2026.</li>
+     * </ul>
+     */
+    private void reglasPrueba2026(LectorXlsx.Fila fila, Map<String, Object> valores, List<Error> errores, List<Error> avisos) {
+        // 14-dic-2026 (usuario): el formato de SM ya trae NSS. Con NSS, el renglon queda ligado a la persona (si no
+        // esta en el biometrico entra con aviso, CargaNssService.completarDelBiometrico); vacio, en ceros o un archivo
+        // del formato anterior sin la columna = sin persona, como antes.
+        Object nss = valores.get("NSS");
+        if (nss == null || nss.toString().isBlank()) {
+            valores.put("NSS", NSS_CEROS);
+        }
+        valores.put("TIPO_PRUEBA", layout.tipoPruebaFijo());
+        Object mes = valores.get("MES_ARCHIVO");
+        LocalDate fecha = (LocalDate) valores.get("FECHA");
+        if (mes != null && fecha != null) {
+            Integer n = MESES_ABREVIADOS.get(CatalogosNss.clave(mes.toString()));
+            if (n == null) {
+                int i = MESES.indexOf(CatalogosNss.clave(mes.toString()));
+                n = i < 0 ? null : i + 1;
+            }
+            if (n != null && n != fecha.getMonthValue()) {
+                // la fecha va en el valor (no en el motivo): el resumen agrupa los avisos por motivo
+                avisos.add(new Error(fila.numero(), "MES", mes + " (FECHA " + fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + ")", "no cuadra con la FECHA; se usa la FECHA"));
+            }
+        }
+        if (fecha != null && fecha.isAfter(hoy())) {
+            // una prueba no puede ser del futuro (2029 en el antidoping de SM): no entra, o contaria en otro anio
+            errores.add(new Error(fila.numero(), "FECHA", fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                    "es posterior a hoy. Qué hacer: corrige la fecha (revisa el año)"));
+        } else if (fecha != null && valores.get("FOLIO") != null) {
+            // El folio de SM termina en el anio (MER-ATDPG-12-2026): si la fecha es de otro anio, una de las dos esta mal
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("-(\\d{4})$").matcher(valores.get("FOLIO").toString().trim());
+            if (m.find() && Integer.parseInt(m.group(1)) != fecha.getYear()) {
+                avisos.add(new Error(fila.numero(), "FECHA", fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + " (FOLIO " + valores.get("FOLIO") + ")", "el año no cuadra con el del folio; entra con la FECHA"));
+            }
+        }
+        if (layout == LayoutNss.ANTIDOPING_2026) {
+            int i = indice("SUSTANCIA_ARCHIVO");
+            List<String> sustancias = new ArrayList<>();
+            for (int k = 0; i >= 0 && k < SUSTANCIAS_2026; k++) {
+                String s = fila.valor(i + k) == null ? "" : fila.valor(i + k).trim();
+                if (s.isEmpty()) {
+                    continue;
+                }
+                Optional<String> oficial = CatalogosNss.buscar("SUSTANCIA", s);
+                if (oficial.isEmpty()) {
+                    errores.add(new Error(fila.numero(), "SUBSTANCIA", s, "«" + s + "» no es una sustancia válida. Qué hacer: "
+                            + "escribe una de estas: " + CatalogosNss.validos("SUSTANCIA")));
+                } else if (!sustancias.contains(oficial.get())) {
+                    sustancias.add(oficial.get());
+                }
+            }
+            valores.put("SUSTANCIA", sustancias.isEmpty() ? null : String.join(", ", sustancias));
+            Object resultado = valores.get("RESULTADO");
+            if ("POSITIVO".equals(resultado) && sustancias.isEmpty()) {
+                avisos.add(new Error(fila.numero(), "RESULTADO", "POSITIVO", "positivo sin ninguna sustancia"));
+            } else if ("NEGATIVO".equals(resultado) && !sustancias.isEmpty()) {
+                avisos.add(new Error(fila.numero(), "RESULTADO", "NEGATIVO",
+                        "negativo con sustancia (" + String.join(", ", sustancias) + ")"));
+            }
+        } else if (indice("OBSERVACIONES") < 0) {
+            // formato anterior: el motivo en la columna SIN encabezado despues de STATUS. Desde el 14-dic-2026 el
+            // formato trae «OBSERVACIONES» con encabezado y se lee por nombre (campo del layout).
+            int i = indice("STATUS");
+            String motivo = i < 0 || fila.valor(i + 1) == null ? "" : fila.valor(i + 1).trim();
+            valores.put("OBSERVACIONES", motivo.isEmpty() ? null
+                    : motivo.length() > 1000 ? motivo.substring(0, 1000) : motivo);
+        }
     }
 
     /**

@@ -71,7 +71,43 @@ public class ExamenInicialBandejaController {
                 model.addAttribute("ahoraBase", "");
             }
         }
+        // 9-dic-2026: «No acudió». motivos null = faltan las tablas (examen-no-acudio-9dic.sql): sin boton
+        List<String> motivos = solicitudes.motivosNoAcudio();
+        model.addAttribute("noAcudioDisponible", motivos != null && !motivos.isEmpty());
+        model.addAttribute("motivosNoAcudio", motivos == null ? List.of() : motivos);
+        model.addAttribute("noAcudio", a.noAcudio());
+        model.addAttribute("noAcudioAOcr", solicitudes.avisoNoAcudioAOcr());
+        // 11-dic-2026 (usuario): NSS que llego con personas distintas -> marcador rojo junto al NSS
+        java.util.Map<String, List<String>> nssRepetidos = solicitudes.nssConNombresDistintos(lista);
+        model.addAttribute("nssRepetidos", nssRepetidos);
+        // 15-dic-2026 (usuario): misma persona con 2+ solicitudes vivas -> marcador amarillo (el rojo manda)
+        model.addAttribute("nssVariasActivas", solicitudes.nssConVariasActivas(lista, nssRepetidos.keySet()));
+        model.addAttribute("dictamenOcr", solicitudes.dictamenesOcrDistintos(lista));
         return "pages/examen-inicial-bandeja";
+    }
+
+    /**
+     * 9-dic-2026 (usuario): «No acudió» desde la bandeja. id positivo = solicitud de OCR, negativo = examen Directo.
+     * No es un dictamen: regresa el examen a Pendiente y lo libera del medico. Mismo prefijo y permiso que «Tomar».
+     */
+    @PostMapping(path = "/api/examen-inicial/bandeja/{id}/no-acudio", produces = "text/plain;charset=UTF-8")
+    public org.springframework.http.ResponseEntity<String> noAcudio(@org.springframework.web.bind.annotation.PathVariable long id,
+                          @RequestParam(name = "motivo", required = false) String motivo,
+                          @RequestParam(name = "observaciones", required = false) String observaciones,
+                          HttpServletRequest request) {
+        try {
+            return org.springframework.http.ResponseEntity.ok(solicitudes.noAcudio(id, motivo, observaciones, usuarioActual(), request));
+        } catch (IllegalArgumentException ex) {
+            org.slf4j.LoggerFactory.getLogger(com.onest.app.integration.ocr.OcrTrazaFilter.LOGGER)
+                    .warn("[ocr-no-acudio] bandejaId={} rechazado: {}", id, ex.getMessage());
+            return org.springframework.http.ResponseEntity.badRequest().body(ex.getMessage());
+        } catch (org.springframework.dao.DataAccessException ex) {
+            // con stack: si truena la base o la cola de envios, aqui se ve en que sentencia
+            org.slf4j.LoggerFactory.getLogger(com.onest.app.integration.ocr.OcrTrazaFilter.LOGGER)
+                    .error("[ocr-no-acudio] bandejaId={} error de base: {}", id, ex.getMessage(), ex);
+            return org.springframework.http.ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("No se pudo guardar el aviso. Avisa a sistemas (falta aplicar examen-no-acudio-9dic.sql en la base).");
+        }
     }
 
     /** Ids de las solicitudes de OCR (los examenes directos llevan id negativo y no tienen llegada). */
@@ -131,7 +167,7 @@ public class ExamenInicialBandejaController {
                 + (a.cuenta().isEmpty() ? "Todas" : String.join(", ", a.cuenta()));
         // 8-dic-2026: llegada y minutos de espera (si faltan las columnas, esas celdas salen vacias)
         java.util.Map<Long, com.onest.app.integration.ocr.Llegada> llegadas = solicitudes.llegadas(idsOcr(a.lista()));
-        byte[] xlsx = BandejaExcel.generar(a.lista(), filtros, llegadas == null ? java.util.Map.of() : llegadas);
+        byte[] xlsx = BandejaExcel.generar(a.lista(), filtros, llegadas == null ? java.util.Map.of() : llegadas, a.noAcudio());
         String archivo = "bandeja-examenes-iniciales-"
                 + java.time.LocalDateTime.now(java.time.ZoneId.of("America/Mexico_City"))
                         .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".xlsx";
@@ -147,7 +183,8 @@ public class ExamenInicialBandejaController {
     }
 
     /** Lista ya filtrada y ordenada, mas lo que la pantalla necesita para pintar los filtros. */
-    private record Armado(List<SolicitudExamen> lista, List<String> cuentas, boolean disponible, String origen, List<String> cuenta) {
+    private record Armado(List<SolicitudExamen> lista, List<String> cuentas, boolean disponible, String origen, List<String> cuenta,
+                          java.util.Map<Long, com.onest.app.integration.ocr.NoAcudio> noAcudio) {
     }
 
     private Armado armar(String estatus, String nss, String nombre, String desde, String hasta, String origen, List<String> cuenta) {
@@ -164,11 +201,24 @@ public class ExamenInicialBandejaController {
             }
         }
         if (!"OCR".equals(org)) {
+            // 9-dic-2026: un Directo con «No acudió» se ve PENDIENTE (o CANCELADO ya caducado) pero en la tabla sigue
+            // siendo un borrador abierto: para esos filtros se traen los abiertos y se filtra despues de pintarlos.
+            String est = estatus == null ? "" : estatus.trim();
+            String estDirecto = List.of(SolicitudExamen.PENDIENTE, SolicitudExamen.CANCELADO).contains(est)
+                    ? SolicitudExamen.EN_CAPTURA : est;
             try {
-                lista.addAll(borradores.directos(estatus, nss, nombre, fecha(desde), fecha(hasta), 500));
+                lista.addAll(borradores.directos(estDirecto, nss, nombre, fecha(desde), fecha(hasta), 500));
             } catch (org.springframework.dao.DataAccessException ex) {
                 // sin SERV_MED_EXAMEN_SOLICITUD el NOT EXISTS falla: la bandeja sigue con lo que haya
             }
+        }
+        java.util.Map<Long, com.onest.app.integration.ocr.NoAcudio> noAcudio =
+                solicitudes.noAcudioVigentes(lista.stream().map(SolicitudExamen::id).toList());
+        java.time.LocalDate hoy = java.time.LocalDate.now(java.time.ZoneId.of("America/Mexico_City"));
+        lista.replaceAll(s -> pintarDirectoNoAcudio(s, noAcudio.get(s.id()), hoy));
+        if (estatus != null && !estatus.isBlank()) {
+            String est = estatus.trim();
+            lista.removeIf(s -> !est.equals(s.estatus()));
         }
         // mismo orden que la de OCR: pendientes, en captura, finalizados, cancelados; dentro, lo mas reciente arriba
         java.util.Map<String, Integer> orden = java.util.Map.of(SolicitudExamen.PENDIENTE, 0, SolicitudExamen.EN_CAPTURA, 1,
@@ -193,7 +243,26 @@ public class ExamenInicialBandejaController {
                     .collect(java.util.stream.Collectors.toSet());
             lista.removeIf(s -> s.cuenta() == null || !claves.contains(s.cuenta().trim().toUpperCase(java.util.Locale.ROOT)));
         }
-        return new Armado(lista, cuentas, disponible, org, elegidas);
+        return new Armado(lista, cuentas, disponible, org, elegidas, noAcudio);
+    }
+
+    /**
+     * Directo abierto con «No acudió» vigente: PENDIENTE sin medico (se libero) y con su fecha de caducidad; pasada esa
+     * fecha, CANCELADO por caducidad (lo capturado sigue en el borrador: si lo reabren, vuelve a «En captura»).
+     * Las solicitudes de OCR no se tocan: su estatus ya cambio en la tabla.
+     */
+    private static SolicitudExamen pintarDirectoNoAcudio(SolicitudExamen s, com.onest.app.integration.ocr.NoAcudio a,
+                                                        java.time.LocalDate hoy) {
+        if (a == null || s.id() >= 0 || !SolicitudExamen.EN_CAPTURA.equals(s.estatus())) {
+            return s;
+        }
+        boolean caducado = a.caducado(hoy);
+        return new SolicitudExamen(s.id(), s.origen(), s.referencia(), s.nss(), s.curp(), s.rfc(), s.nombre(),
+                s.apellidoPaterno(), s.apellidoMaterno(), s.fechaNacimiento(), s.sexo(), s.estadoCivil(), s.escolaridad(),
+                s.profesionOficio(), s.domicilio(), s.telefono(), s.empresa(), s.cuenta(), s.agencia(), s.puestoSolicitado(),
+                s.fechaCita(), s.callbackUrl(), caducado ? SolicitudExamen.CANCELADO : SolicitudExamen.PENDIENTE, a.caduca(),
+                caducado ? "CADUCIDAD" : null, caducado ? a.caduca().plusDays(1).atStartOfDay() : null, s.dictamen(),
+                s.fechaExamen(), s.historicoId(), s.notificadoAt(), s.createdAt(), s.updatedAt(), null, null);
     }
 
     /** Fecha del filtro (yyyy-MM-dd del input date); vacia o invalida = sin filtro. */

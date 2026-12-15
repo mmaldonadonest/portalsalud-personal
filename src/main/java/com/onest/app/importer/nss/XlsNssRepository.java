@@ -91,9 +91,14 @@ public class XlsNssRepository {
             jdbc.update("UPDATE SERV_MED_XLS_LOTE SET FILAS_VALIDAS = ?, FILAS_DUPLICADAS = ?, ESTADO = ? WHERE ID = ?",
                     registros.size() - duplicados, duplicados, errores > 0 ? "CON_ERRORES" : "OK", lote);
             // Lotes anteriores que se quedaron sin renglones por el reemplazo
-            jdbc.update("UPDATE SERV_MED_XLS_LOTE l SET ESTADO = 'REEMPLAZADO' WHERE l.LAYOUT = ? AND l.ID <> ? "
+            // 11-dic-2026: todos los layouts de la misma tabla (un antidoping 2026 puede vaciar un lote del anterior)
+            List<String> mismos = layoutsDeLaTabla(layout);
+            List<Object> params = new ArrayList<>(mismos);
+            params.add(lote);
+            jdbc.update("UPDATE SERV_MED_XLS_LOTE l SET ESTADO = 'REEMPLAZADO' WHERE l.LAYOUT IN ("
+                    + String.join(",", java.util.Collections.nCopies(mismos.size(), "?")) + ") AND l.ID <> ? "
                     + "AND l.ESTADO IN ('OK','CON_ERRORES') AND NOT EXISTS (SELECT 1 FROM " + layout.tabla()
-                    + " t WHERE t.LOTE_ID = l.ID)", layout.name(), lote);
+                    + " t WHERE t.LOTE_ID = l.ID)", params.toArray());
             return new Escritura(lote, registros.size(), reemplazados, duplicados, aviso);
         });
     }
@@ -181,8 +186,20 @@ public class XlsNssRepository {
      */
     private int reemplazar(LayoutNss layout, long lote) {
         String t = layout.tabla();
+        // 11-dic-2026: antidoping y alcoholimetria 2026 comparten tabla y llegan en archivos separados: cada uno
+        // reemplaza solo SU tipo de prueba (si no, subir alcoholimetria borraria el antidoping del mismo predio y mes).
+        // Si reemplaza lo de ese tipo cargado con el layout anterior (ANTIDOPING, con NSS): asi no se duplica 2026.
+        String tipo = layout.tipoPruebaFijo();
         return jdbc.update("DELETE FROM " + t + " x WHERE x.LOTE_ID <> ? AND (x.PREDIO, TRUNC(x.FECHA, 'MM')) IN "
-                + "(SELECT DISTINCT n.PREDIO, TRUNC(n.FECHA, 'MM') FROM " + t + " n WHERE n.LOTE_ID = ?)", lote, lote);
+                + "(SELECT DISTINCT n.PREDIO, TRUNC(n.FECHA, 'MM') FROM " + t + " n WHERE n.LOTE_ID = ?)"
+                + (tipo == null ? "" : " AND x.TIPO_PRUEBA = ?"),
+                tipo == null ? new Object[] {lote, lote} : new Object[] {lote, lote, tipo});
+    }
+
+    /** Layouts que escriben en la misma tabla (antidoping: el anterior y los dos de 2026), para marcar lotes vaciados. */
+    private static List<String> layoutsDeLaTabla(LayoutNss layout) {
+        return java.util.Arrays.stream(LayoutNss.values()).filter(l -> l.tabla().equals(layout.tabla()))
+                .map(LayoutNss::name).toList();
     }
 
     /**
@@ -213,6 +230,8 @@ public class XlsNssRepository {
             // Inventario del consultorio: el portal no lo captura (su "consumibles" son los kits de
             // antidoping), no hay con que comparar
             case MEDICAMENTOS, MATERIAL_FIJO -> null;
+            // 11-dic-2026: sin NSS (todo en ceros) no hay con que empatar contra el portal
+            case ANTIDOPING_2026, ALCOHOLIMETRIA_2026 -> null;
             case ACCIDENTES -> "FROM SERV_MED_ACCIDENTE p WHERE p.NSS = x.NSS AND TRUNC(p.FECHA_ACCIDENTE) = x.FECHA"
                     + conPersona;
             // Folio cuando hay; las internas (sin folio) por NSS + inicio. FECHA_INICIO es texto en
@@ -231,7 +250,7 @@ public class XlsNssRepository {
             case INCAPACIDADES -> "INCAPACIDAD:";
             case ANTIDOPING -> "ANTIDOPING:";
             case MATERNIDAD -> "MATERNIDAD:";
-            case MEDICAMENTOS, MATERIAL_FIJO -> null;
+            case MEDICAMENTOS, MATERIAL_FIJO, ANTIDOPING_2026, ALCOHOLIMETRIA_2026 -> null;
         };
         if (desde == null) {
             return 0;
@@ -279,13 +298,19 @@ public class XlsNssRepository {
         }
         Map<String, Integer> existentes = new java.util.HashMap<>();
         List<String> predios = new ArrayList<>(nuevos.keySet());
+        String tipo = layout.tipoPruebaFijo();   // 11-dic-2026: mismo filtro que reemplazar()
         for (int i = 0; i < predios.size(); i += LOTE_BATCH) {
             List<String> parte = predios.subList(i, Math.min(i + LOTE_BATCH, predios.size()));
+            List<Object> params = new ArrayList<>(parte);
+            if (tipo != null) {
+                params.add(tipo);
+            }
             jdbc.query("SELECT PREDIO, TRUNC(FECHA, 'MM') MES, COUNT(*) N FROM " + layout.tabla()
-                    + " WHERE PREDIO IN (" + String.join(",", java.util.Collections.nCopies(parte.size(), "?"))
-                    + ") GROUP BY PREDIO, TRUNC(FECHA, 'MM')", rs -> {
+                    + " WHERE PREDIO IN (" + String.join(",", java.util.Collections.nCopies(parte.size(), "?")) + ")"
+                    + (tipo == null ? "" : " AND TIPO_PRUEBA = ?")
+                    + " GROUP BY PREDIO, TRUNC(FECHA, 'MM')", rs -> {
                         existentes.put(rs.getString("PREDIO") + "|" + rs.getDate("MES").toLocalDate(), rs.getInt("N"));
-                    }, parte.toArray());
+                    }, params.toArray());
         }
         List<Reemplazo> res = new ArrayList<>();
         nuevos.forEach((predio, meses) -> meses.forEach((mes, n) ->

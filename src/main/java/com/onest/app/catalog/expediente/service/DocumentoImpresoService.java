@@ -44,6 +44,86 @@ public final class DocumentoImpresoService {
         return LocalDateTime.now().format(IMPRESO);
     }
 
+    private static final DateTimeFormatter ELABORADO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter ELABORADO_DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /**
+     * 10-dic-2026 (usuario): el encabezado de los impresos lleva la fecha de ELABORACION del documento, no la
+     * de impresion (un pretest reimpreso decia la fecha del dia en que se imprimio). Sin fecha: "—".
+     */
+    public static String elaborado(LocalDateTime t) {
+        return t == null ? "—" : t.format(ELABORADO);
+    }
+
+    /** La fecha viene del WS como texto (yyyy-MM-dd[ HH:mm[:ss]], con o sin T, o dd/MM/yyyy...): se normaliza. */
+    public static String elaborado(String crudo) {
+        String s = crudo == null ? "" : crudo.trim();
+        if (s.isEmpty() || s.equals("0")) {
+            return "—";
+        }
+        // yyyy-MM-dd[ HH:mm[:ss[.fff]]] (con o sin T) o d/M/yyyy[ H:mm[:ss]]; lo demas sale tal cual
+        java.util.regex.Matcher m = Pattern.compile(
+                "^(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:[ T](\\d{1,2}):(\\d{2}))?.*$").matcher(s);
+        java.util.regex.Matcher d = Pattern.compile(
+                "^(\\d{1,2})/(\\d{1,2})/(\\d{4})(?:\\s+(\\d{1,2}):(\\d{2}))?.*$").matcher(s);
+        try {
+            if (m.matches()) {
+                return armar(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)), m.group(4), m.group(5));
+            }
+            if (d.matches()) {
+                return armar(Integer.parseInt(d.group(3)), Integer.parseInt(d.group(2)), Integer.parseInt(d.group(1)), d.group(4), d.group(5));
+            }
+        } catch (DateTimeException ex) {
+            // fecha imposible: se muestra como viene
+        }
+        return s;
+    }
+
+    private static final List<String> MESES_EN = List.of("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC");
+    private static final List<String> MESES_ES = List.of("ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC");
+
+    /**
+     * 10-dic-2026 (usuario): fecha de nacimiento de la ficha en dd/MM/yyyy. Biometrico la manda con el formato de
+     * Oracle (23-SEP-83); tambien acepta yyyy-MM-dd y dd/MM/yyyy. Si no se puede convertir, se deja como llega.
+     * Anio de 2 digitos como el RR de Oracle: mayor al anio actual = 1900, si no = 2000.
+     */
+    public static String fechaNacimiento(String crudo) {
+        if (crudo == null || crudo.isBlank()) {
+            return "";
+        }
+        String s = crudo.trim();
+        java.util.regex.Matcher o = Pattern.compile("^(\\d{1,2})-([A-Za-z]{3})-(\\d{2}|\\d{4})(?:\\s.*)?$").matcher(s);
+        try {
+            if (o.matches()) {
+                String mes = o.group(2).toUpperCase(Locale.ROOT);
+                int m = MESES_EN.indexOf(mes) >= 0 ? MESES_EN.indexOf(mes) + 1 : MESES_ES.indexOf(mes) + 1;
+                if (m > 0) {
+                    int a = Integer.parseInt(o.group(3));
+                    if (o.group(3).length() == 2) {
+                        int hoy = LocalDate.now().getYear() % 100;
+                        a += a > hoy ? 1900 : 2000;
+                    }
+                    return LocalDate.of(a, m, Integer.parseInt(o.group(1))).format(ELABORADO_DIA);
+                }
+                return s;
+            }
+            String r = elaborado(s);
+            // elaborado() normaliza yyyy-MM-dd / dd/MM/yyyy; la hora no aplica a un nacimiento
+            return r.length() > 10 && r.charAt(2) == '/' ? r.substring(0, 10) : ("—".equals(r) ? s : r);
+        } catch (DateTimeException | NumberFormatException ex) {
+            return s;
+        }
+    }
+
+    private static String armar(int anio, int mes, int dia, String hora, String min) {
+        LocalDate f = LocalDate.of(anio, mes, dia);
+        // el WS manda 00:00:00 cuando solo guardo el dia: no se inventa una hora
+        if (hora == null || (Integer.parseInt(hora) == 0 && Integer.parseInt(min) == 0)) {
+            return f.format(ELABORADO_DIA);
+        }
+        return f.atTime(Integer.parseInt(hora), Integer.parseInt(min)).format(ELABORADO);
+    }
+
     public static EmpleadoDto empleado(NssSearchService nssSearchService, String nss) {
         try {
             return nssSearchService.findByNss(nss).map(r -> r.empleado()).orElse(null);

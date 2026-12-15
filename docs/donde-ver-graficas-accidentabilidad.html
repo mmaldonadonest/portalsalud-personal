@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Dónde ver las gráficas de Accidentabilidad</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.54.1/apexcharts.min.js"></script>
+<style>
+  @page { size: Letter; margin: 14mm 14mm; }
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    background: #fff; color: #1a1a1a;
+    font-family: "Segoe UI", Arial, sans-serif; font-size: 11pt; line-height: 1.45;
+    margin: 0;
+  }
+  h1 { font-size: 18pt; color: #0b5394; margin: 0 0 2mm; }
+  .sub { color: #555; font-size: 10pt; margin: 0 0 6mm; }
+  h2 { font-size: 12.5pt; color: #0b5394; margin: 7mm 0 2mm; border-bottom: 2px solid #0b5394; padding-bottom: 1mm; }
+  p.intro { background: #eef4fb; border-left: 4px solid #0b5394; padding: 3mm 4mm; border-radius: 3px; }
+  ol.pasos li { margin-bottom: 1.5mm; }
+  table { border-collapse: collapse; width: 100%; margin: 3mm 0; font-size: 9.5pt; }
+  th, td { border: 1px solid #bbb; padding: 2mm 2.5mm; text-align: left; vertical-align: top; }
+  th { background: #0b5394; color: #fff; }
+  tr:nth-child(even) td { background: #f5f8fb; }
+  .n { text-align: center; font-weight: 700; width: 7mm; }
+  .nota { background: #fff7e6; border-left: 4px solid #e69500; padding: 3mm 4mm; border-radius: 3px; margin: 4mm 0; font-size: 10pt; }
+  .ruta { background:#0b5394; color:#fff; border-radius:3px; padding:0.5mm 2mm; font-size:9.5pt; white-space:nowrap; }
+  .pie { margin-top: 8mm; font-size: 8.5pt; color: #777; border-top: 1px solid #ddd; padding-top: 2mm; }
+  tr { page-break-inside: avoid; }
+
+  .banner-ej { background:#f0f7ff; border:1px dashed #0b5394; color:#0b5394; font-size:9.5pt;
+               padding:2.5mm 4mm; border-radius:3px; margin:3mm 0 4mm; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:5mm; }
+  .card { border:1px solid #d7dde5; border-radius:5px; padding:2mm 3mm 1mm; page-break-inside:avoid; }
+  .card.full { grid-column:1 / -1; }
+  .card h3 { font-size:10.5pt; color:#0b5394; margin:1mm 0 0; }
+  .card .cap { font-size:8.5pt; color:#666; margin:0 0 1mm; }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>Dónde ver las gráficas de Accidentabilidad</h1>
+<p class="sub">Portal Salud · módulo de análisis · diciembre 2026</p>
+
+<p class="intro">
+  Las 8 gráficas que Servicio Médico mostró en el PowerPoint <b>MORBILIDAD GCIA OCT 2026</b> ya están en el portal,
+  dentro del módulo <b>Accidentabilidad</b>. Se alimentan de la misma información que entra por la <b>carga de Excel</b>
+  (el archivo de accidentabilidad), así que al cargar un Excel nuevo las gráficas se actualizan solas.
+</p>
+
+<h2>Cómo llegar</h2>
+<ol class="pasos">
+  <li>Entrar al portal y abrir el menú <span class="ruta">Análisis &rsaquo; Accidentabilidad</span>.</li>
+  <li>Arriba están los filtros: <b>fecha inicial</b>, <b>fecha final</b>, <b>predio</b> y <b>cuenta</b>.
+      Para comparar contra el PowerPoint de octubre, usar el rango <b>01/01/2026 al 31/10/2026</b>,
+      con predio y cuenta en <i>(todos)</i>.</li>
+  <li>El botón <b>Exportar</b> descarga un CSV con las cifras de cada gráfica, para cotejar número por número.</li>
+  <li>El botón <b>Reporte anual</b> descarga el reporte completo del año en Excel.</li>
+</ol>
+
+<h2>Las 8 gráficas del PowerPoint, en el portal</h2>
+<table>
+  <thead>
+    <tr><th class="n">#</th><th>Gráfica del PowerPoint (SM)</th><th>Dónde está en el portal</th><th>Qué muestra</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="n">1</td><td>Personas con ST7 &mdash; acumulado mensual</td><td>Primera gráfica (ancho completo)</td><td>Barras por mes, con una barra inicial <b>&laquo;Año anterior&raquo;</b> para lo arrastrado del año previo.</td></tr>
+    <tr><td class="n">2</td><td>Personas con ST7 por género</td><td>Segunda fila, izquierda</td><td>Pastel femenino / masculino.</td></tr>
+    <tr><td class="n">3</td><td>Tipo de riesgo</td><td>Segunda fila, derecha</td><td>Pastel trayecto / laboral.</td></tr>
+    <tr><td class="n">4</td><td>Causas de riesgo</td><td>Fila de causas</td><td>Barras por causa (caída, accidente vial, golpe, agresión&hellip;).</td></tr>
+    <tr><td class="n">5</td><td>Status de ST7</td><td>Tercera fila, izquierda</td><td>Barras con los 4 rubros: pendiente, calificado, improcedente y <b>jurídico (baja inconcluso)</b>.</td></tr>
+    <tr><td class="n">6</td><td>Costo de RT</td><td>Tercera fila, derecha</td><td>Barras de calificado contra improcedente; el improcedente puede salir <b>negativo</b>.</td></tr>
+    <tr><td class="n">7</td><td>Personas accidentadas &mdash; atención IMSS por predio</td><td>Fila de predios (ancho completo)</td><td>Barras con <b>todos</b> los predios, incluso los que están en cero.</td></tr>
+    <tr><td class="n">8</td><td>Riesgos por cuenta</td><td>Última fila</td><td>Barras horizontales por cuenta (solo las que traen cuenta capturada).</td></tr>
+  </tbody>
+</table>
+
+<div class="nota">
+  <b>Por qué el portal puede marcar menos casos que el PowerPoint.</b>
+  El portal <b>no cuenta</b> los renglones incompletos (sin fecha de inicio, o con días/costo negativos) ni los NSS
+  que no existan como empleado en el biométrico. El PowerPoint se arma con todo el Excel. La diferencia es normal y
+  no hay que forzar a que cuadre. El detalle de lo que no entró queda en el archivo de <b>rechazados</b> que genera la
+  carga, dentro de su historial, junto al Excel original.
+</div>
+
+<!-- ============ VISTA DE LAS GRAFICAS ============ -->
+<div class="page-break"></div>
+<h2>Así se ven las 8 gráficas</h2>
+<div class="banner-ej">
+  <b>Imágenes de ejemplo</b> reproducidas con las cifras del PowerPoint de octubre 2026. En el portal verás tus
+  propios datos según el filtro (año, predio, cuenta) que elijas.
+</div>
+
+<div class="grid">
+  <div class="card full"><h3>1. Personas con ST7 — acumulado mensual</h3><p class="cap">Barras por mes + barra inicial «Año anterior».</p><div id="g1"></div></div>
+
+  <div class="card"><h3>2. Personas con ST7 por género</h3><p class="cap">Pastel femenino / masculino.</p><div id="g2"></div></div>
+  <div class="card"><h3>3. Tipo de riesgo</h3><p class="cap">Pastel trayecto / laboral.</p><div id="g3"></div></div>
+
+  <div class="card full"><h3>4. Causas de riesgo</h3><p class="cap">Barras por causa.</p><div id="g4"></div></div>
+
+  <div class="card"><h3>5. Status de ST7</h3><p class="cap">Los 4 rubros.</p><div id="g5"></div></div>
+  <div class="card"><h3>6. Costo de RT</h3><p class="cap">Calificado vs improcedente (negativo).</p><div id="g6"></div></div>
+
+  <div class="card full"><h3>7. Personas accidentadas — atención IMSS por predio</h3><p class="cap">Todos los predios, incluso en cero.</p><div id="g7"></div></div>
+
+  <div class="card full"><h3>8. Riesgos por cuenta</h3><p class="cap">Barras horizontales por cuenta.</p><div id="g8"></div></div>
+</div>
+
+<h2 style="margin-top:7mm">Si una gráfica no cuadra</h2>
+<ol class="pasos">
+  <li>Anotar <b>qué gráfica</b>, el <b>rango de fechas</b> y el <b>predio/cuenta</b> con que estaba filtrada.</li>
+  <li>Bajar el <b>CSV</b> (botón Exportar) con ese mismo filtro, para tener el número exacto.</li>
+  <li>Si es diferencia de cantidad, revisar primero el archivo de <b>rechazados</b> en el historial de carga antes de reportar.</li>
+</ol>
+
+<p class="pie">Portal Salud · Guía para Servicio Médico · generado el 3 de diciembre de 2026. Cifras de ejemplo tomadas del PowerPoint MORBILIDAD GCIA OCT 2026.</p>
+
+<script>
+  var base = { chart: { animations: { enabled: false }, toolbar: { show: false }, fontFamily: 'Segoe UI, Arial' },
+               dataLabels: { style: { fontSize: '10px', colors:['#fff'] } }, legend: { fontSize: '11px' } };
+  function bar(id, cats, data, color, opts) {
+    var o = Object.assign({
+      series: [{ name: 'Casos', data: data }],
+      chart: Object.assign({ type: 'bar', height: 190 }, base.chart),
+      plotOptions: { bar: { distributed: false, columnWidth: '58%', borderRadius: 2, dataLabels:{position:'top'} } },
+      colors: [color], dataLabels: { enabled: true, offsetY: -14, style: { fontSize:'9px', colors:['#333'] } },
+      xaxis: { categories: cats, labels: { style: { fontSize: '9px' }, rotate: -35, trim: true } },
+      yaxis: { labels: { style:{fontSize:'9px'} } }, legend: { show: false },
+      grid: { strokeDashArray: 3 }
+    }, opts || {});
+    new ApexCharts(document.querySelector(id), o).render();
+  }
+  function pie(id, labels, data, colors) {
+    new ApexCharts(document.querySelector(id), {
+      series: data, labels: labels, colors: colors,
+      chart: Object.assign({ type: 'pie', height: 210 }, base.chart),
+      dataLabels: { enabled: true, formatter: function(v, o){ return o.w.config.series[o.seriesIndex] + ' (' + Math.round(v) + '%)'; }, style:{fontSize:'9px'} },
+      legend: { position: 'bottom', fontSize: '10px' }
+    }).render();
+  }
+
+  // 1. Mensual (barra «Año anterior» primero)
+  bar('#g1',
+    ['Año anterior','ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT'],
+    [14,47,18,28,27,35,36,46,21,18,31], '#0b5394',
+    { chart: Object.assign({ type:'bar', height: 210 }, base.chart),
+      plotOptions:{ bar:{ columnWidth:'60%', borderRadius:2, dataLabels:{position:'top'},
+        colors:{ ranges:[{ from:0, to:0, color:'#9aa7b5' }] } } } });
+
+  // 2. Género
+  pie('#g2', ['Femenino','Masculino'], [170,152], ['#e05a8a','#2f6fb0']);
+  // 3. Tipo
+  pie('#g3', ['Trayecto','Laboral'], [185,136], ['#e6a019','#0b5394']);
+
+  // 4. Causas
+  bar('#g4',
+    ['Caída','Accid. vial','Golpe','Ergonómica','Agresión','Herida','Improcedente'],
+    [109,73,56,48,8,10,14], '#2f6fb0',
+    { chart: Object.assign({ type:'bar', height: 200 }, base.chart) });
+
+  // 5. Status
+  bar('#g5',
+    ['Pendiente','Calificado','Improcedente','Jurídico (baja\ninconcluso)'],
+    [64,151,83,24], '#0b5394',
+    { plotOptions:{ bar:{ distributed:true, columnWidth:'55%', borderRadius:2, dataLabels:{position:'top'} } },
+      colors:['#e6a019','#2e9e5b','#c0504d','#7a4fb0'], legend:{show:false},
+      xaxis:{ categories:['Pendiente','Calificado','Improcedente','Jurídico (baja inconcluso)'], labels:{ style:{fontSize:'8px'}, rotate:-30 } } });
+
+  // 6. Costo
+  bar('#g6',
+    ['Calificado','Improcedente'],
+    [1050352.56,-98801.26], '#2e9e5b',
+    { plotOptions:{ bar:{ distributed:true, columnWidth:'45%', borderRadius:2 } },
+      colors:['#2e9e5b','#c0504d'], legend:{show:false},
+      dataLabels:{ enabled:true, formatter:function(v){ return '$'+Intl.NumberFormat('es-MX').format(Math.round(v)); }, offsetY:-14, style:{fontSize:'8px', colors:['#333']} },
+      yaxis:{ labels:{ formatter:function(v){ return '$'+Intl.NumberFormat('es-MX',{notation:'compact'}).format(v); }, style:{fontSize:'8px'} } },
+      xaxis:{ categories:['Calificado','Improcedente'] } });
+
+  // 7. Predios (todos, incluye 0)
+  bar('#g7',
+    ['MACRO II','AIFA','TOLUCA','Z VALLEJO','MACRO I','TULTIPARK','SIGLO XXI','MERCURIO','CHARCON','U TEPALCAPA','MIKELS','ATIZAPAN','WORLD PARK','FLORA','SMO'],
+    [60,52,39,33,32,27,26,24,6,5,4,2,1,0,0], '#0b5394',
+    { chart: Object.assign({ type:'bar', height: 210 }, base.chart),
+      xaxis:{ categories:['MACRO II','AIFA','TOLUCA','Z VALLEJO','MACRO I','TULTIPARK','SIGLO XXI','MERCURIO','CHARCON','U TEPALCAPA','MIKELS','ATIZAPAN','WORLD PARK','FLORA','SMO'], labels:{ rotate:-45, style:{fontSize:'8px'} } } });
+
+  // 8. Cuentas (horizontal)
+  new ApexCharts(document.querySelector('#g8'), {
+    series: [{ name:'Riesgos', data:[48,24,22,20,19,18,15] }],
+    chart: Object.assign({ type:'bar', height: 220 }, base.chart),
+    plotOptions:{ bar:{ horizontal:true, barHeight:'60%', borderRadius:2 } },
+    colors:['#2f6fb0'], dataLabels:{ enabled:true, style:{fontSize:'9px', colors:['#fff']} },
+    xaxis:{ categories:['ECOMMERCE','P&G MERCURIO','SIGLO XXI','AVANTE','WILSON','ZARA ALMACEN','ZARA CADENAS'], labels:{ style:{fontSize:'9px'} } }
+  }).render();
+</script>
+</body>
+</html>

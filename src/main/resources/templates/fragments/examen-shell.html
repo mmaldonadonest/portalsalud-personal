@@ -105,7 +105,10 @@
                     /* examen inicial (Admision): dictamen de solo lectura */
                     .aviso-dictamen-inicial { display: none; color: #8a5300; }
                     #examenAccordion.tipo-1 .aviso-dictamen-inicial { display: block; }
-                    #examenAccordion.tipo-1 select[name="SERV_MED_RESULTADO_EXAMEN.DICTAMEN"] { pointer-events: none; background-color: #F2F4F7; color: #111; }
+                    /* 11-dic-2026: el dictamen ya es de botones (como el EMNI); en el inicial no se pueden picar */
+                    #examenAccordion.tipo-1 .exini-dictamen { pointer-events: none; opacity: .75; }
+                    /* 11-dic-2026 (SM): «Pendiente laboratorio» solo en el periodico (tipo 2); en otro tipo se ve solo si ya es el guardado */
+                    #examenAccordion:not(.tipo-2) .exini-dictamen .op-pend:not(.activo) { display: none; }
                 </style>
                 <!-- Tipo de examen arriba (20-oct-2026): antes era solo una etiqueta y para cambiarlo habia que bajar
                      a "Datos generales del examen". Es el MISMO dato: los dos selectores se sincronizan

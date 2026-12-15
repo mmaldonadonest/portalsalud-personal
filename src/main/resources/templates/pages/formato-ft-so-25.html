@@ -56,7 +56,9 @@
 
     <div class="campo" style="margin-top: 12px;"><span class="lbl">CONDICIÓN A CUMPLIR:</span></div>
     <div class="caja" th:text="${d.v('OBSERVACIONESRESEXAM1')}"></div>
-    <div class="campo" style="max-width: 70%; margin: 10px 0 0 auto;"><span class="lbl">FECHA DE CUMPLIMIENTO:</span><span class="val"></span></div>
+    <!-- 15-dic-2026 (SM: 1 a): la fecha capturada en el examen (o corregida en «Cartas compromiso»; es el mismo tag) -->
+    <div class="campo" style="max-width: 70%; margin: 10px 0 0 auto;" th:with="fc=${d.v('EXM_CARTA_FECHA_CUMPLIMIENTO')}"><span class="lbl">FECHA DE CUMPLIMIENTO:</span><span class="val"
+         th:text="${fc != null and fc.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')} ? ${fc.substring(8,10) + '/' + fc.substring(5,7) + '/' + fc.substring(0,4)} : ''"></span></div>
 
     <div class="firmas">
         <div th:replace="~{fragments/formato-impreso :: firmaVacia('TRABAJADOR', ${nombre})}"></div>
@@ -73,8 +75,9 @@
 
     <div style="display: flex; align-items: center; gap: 18px; margin-top: 10px;">
         <b>CUMPLIÓ:</b>
-        <span><span class="circulo"></span>SÍ</span>
-        <span><span class="circulo"></span>NO</span>
+        <!-- 15-dic-2026: marcado solo si ya se verifico en «Cartas compromiso» (si no, en blanco para marcar a mano) -->
+        <span><span class="circulo" th:classappend="${cartaSeg != null and cartaSeg.cumplio() == 'S'} ? 'marcado'"></span>SÍ</span>
+        <span><span class="circulo" th:classappend="${cartaSeg != null and cartaSeg.cumplio() == 'N'} ? 'marcado'"></span>NO</span>
     </div>
     <!-- se firma al verificar el cumplimiento (despues), por eso va en blanco -->
     <div class="firmas" style="grid-template-columns: 1fr; max-width: 50%; margin: 18px auto 0;">

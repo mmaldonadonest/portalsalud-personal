@@ -34,13 +34,16 @@ final class BandejaExcel {
         "NSS", "Nombre", "Origen", "Referencia OCR", "Puesto", "Cuenta", "Cita", "Recibido", "Estatus",
         "Caduca", "Atiende", "Atiende desde", "Dictamen", "Fecha del examen", "Motivo de cancelación", "Cancelado el",
         // 8-dic-2026: hora en que el candidato se presento (boton «Llegó») y minutos hasta que lo atendieron
-        "Llegó", "Minutos de espera (llegada → atención)"
+        "Llegó", "Minutos de espera (llegada → atención)",
+        // 9-dic-2026: aviso «No acudió» vigente (si despues llego y se abrio el examen, ya no sale: queda en Auditoria)
+        "No acudió (avisado)", "Motivo no acudió", "Observaciones no acudió"
     };
 
     private BandejaExcel() {
     }
 
-    static byte[] generar(List<SolicitudExamen> lista, String filtros, Map<Long, com.onest.app.integration.ocr.Llegada> llegadas) {
+    static byte[] generar(List<SolicitudExamen> lista, String filtros, Map<Long, com.onest.app.integration.ocr.Llegada> llegadas,
+                          Map<Long, com.onest.app.integration.ocr.NoAcudio> noAcudio) {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             CellStyle titulo = wb.createCellStyle();
             Font ft = wb.createFont();
@@ -75,6 +78,7 @@ final class BandejaExcel {
             int r = 5;
             int conEspera = 0;
             long sumaEspera = 0;
+            Map<String, Long> porMotivo = new java.util.TreeMap<>();
             for (SolicitudExamen x : lista) {
                 Row row = s.createRow(r++);
                 boolean directo = "DIRECTO".equals(x.origen());
@@ -105,8 +109,15 @@ final class BandejaExcel {
                         sumaEspera += min;
                     }
                 }
+                com.onest.app.integration.ocr.NoAcudio na = noAcudio.get(x.id());
+                if (na != null) {
+                    texto(row, 18, f(na.avisadoAt()));
+                    texto(row, 19, na.motivo());
+                    texto(row, 20, na.observaciones());
+                    porMotivo.merge(na.motivo() == null ? "Sin motivo" : na.motivo(), 1L, Long::sum);
+                }
             }
-            int[] anchos = {13, 34, 9, 34, 26, 22, 11, 17, 13, 11, 14, 17, 22, 17, 30, 17, 22, 16};
+            int[] anchos = {13, 34, 9, 34, 26, 22, 11, 17, 13, 11, 14, 17, 22, 17, 30, 17, 22, 16, 17, 20, 36};
             for (int i = 0; i < anchos.length; i++) {
                 s.setColumnWidth(i, anchos[i] * 256);
             }
@@ -145,9 +156,30 @@ final class BandejaExcel {
             texto(esp, 0, "Espera promedio (llegada → atención)").setCellStyle(negrita);
             texto(esp, 1, conEspera == 0 ? "sin datos"
                     : Math.round((double) sumaEspera / conEspera) + " min (" + conEspera + " examen" + (conEspera == 1 ? "" : "es") + ")");
-            texto(res.createRow(rr + 4), 0,
-                    "Pendiente: la solicitud llegó y nadie la ha abierto · En captura: abierto sin finalizar · Cancelado: OCR lo cerró o caducó.");
-            texto(res.createRow(rr + 5), 0,
+            // 9-dic-2026: no acudieron, por motivo (tema de RH, no medico)
+            Row hm = res.createRow(rr + 4);
+            texto(hm, 0, "No acudió, por motivo").setCellStyle(encabezado);
+            texto(hm, 1, "Exámenes").setCellStyle(encabezado);
+            int rm = rr + 5;
+            if (porMotivo.isEmpty()) {
+                texto(res.createRow(rm++), 0, "Ninguno");
+            }
+            long totMotivo = 0;
+            for (Map.Entry<String, Long> e : porMotivo.entrySet()) {
+                Row row = res.createRow(rm++);
+                texto(row, 0, e.getKey());
+                row.createCell(1).setCellValue(e.getValue());
+                totMotivo += e.getValue();
+            }
+            if (!porMotivo.isEmpty()) {
+                Row tm = res.createRow(rm++);
+                texto(tm, 0, "Total no acudió").setCellStyle(negrita);
+                tm.createCell(1).setCellValue(totMotivo);
+                tm.getCell(1).setCellStyle(negrita);
+            }
+            texto(res.createRow(rm + 1), 0,
+                    "Pendiente: la solicitud llegó y nadie la ha abierto (o se avisó «No acudió») · En captura: abierto sin finalizar · Cancelado: OCR lo cerró o caducó.");
+            texto(res.createRow(rm + 2), 0,
                     "La espera se cuenta desde que Servicio Médico marcó «Llegó» hasta la hora de «Atiende» (si alguien usó «Tomar», es la hora en que lo tomó).");
             res.setColumnWidth(0, 36 * 256);
             res.setColumnWidth(1, 22 * 256);
