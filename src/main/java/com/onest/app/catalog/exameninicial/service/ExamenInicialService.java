@@ -836,6 +836,12 @@ public class ExamenInicialService {
         if (errorCarta != null) {
             throw new IllegalArgumentException(errorCarta + " Está en Pruebas adicionales y junto al dictamen (hoja 10).");
         }
+        // 15-dic-2026 (SM, opcion c): no se finaliza con el Osteomuscular incompleto. Antes del WS, como la carta.
+        String errorOsteo = examenService.errorOsteoIncompleto(limpio,
+                b.get(com.onest.app.catalog.examen.service.Osteomuscular.CAMPO));
+        if (errorOsteo != null) {
+            throw new IllegalArgumentException(errorOsteo + " Está al final de la hoja 8 (Columna y piel).");
+        }
         if ("SI".equals(emitir)) {
             try {
                 certificacion.validar(porIndice(b, "APTITUD_"), porIndice(b, "ESPECIFICAR_"));

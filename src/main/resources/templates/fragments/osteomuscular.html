@@ -177,20 +177,21 @@
         </tr>
     </table>
 
-    <!-- Columna vertebral: el grado va en la columna de la opcion elegida (Normal = 0) -->
+    <!-- Columna vertebral: el grado va en la columna de la opcion elegida (Normal = 0). 15-dic-2026 (SM: «nada debe
+         quedar vacio»): con el renglon capturado, las otras columnas llevan 0; sin capturar se queda vacio (no evaluado). -->
     <table class="f">
         <tr><td class="sec" colspan="4">COLUMNA VERTEBRAL</td></tr>
         <tr><td class="sub">CURVATURA FISIOLÓGICA ANTERO-POSTERIOR</td>
             <td class="sub c" th:each="o : ${O.curvaturaOpciones}" th:text="${#strings.toUpperCase(o.texto)}">NORMAL</td></tr>
         <tr th:each="r : ${O.curvatura}" th:with="op=${O.v(j, 'CURV.' + r.clave)}, g=${O.v(j, 'CURV.' + r.clave + '.G')}">
             <td class="e" th:text="${#strings.toUpperCase(r.texto)}">CERVICAL</td>
-            <td class="c" th:each="o : ${O.curvaturaOpciones}" th:text="${op == o.clave} ? (${o.clave == 'NORMAL'} ? '0' : (${g == ''} ? 'X' : ${g})) : ''"></td>
+            <td class="c" th:each="o : ${O.curvaturaOpciones}" th:text="${op == o.clave} ? (${o.clave == 'NORMAL'} ? '0' : (${g == ''} ? 'X' : ${g})) : (${op != ''} ? '0' : '')"></td>
         </tr>
         <tr><td class="sub">DESVIACIÓN DEL EJE LATERAL</td>
             <td class="sub c" th:each="o : ${O.desviacionOpciones}" th:text="${o.texto}">Normal</td></tr>
         <tr th:each="r : ${O.desviacion}" th:with="op=${O.v(j, 'DESV.' + r.clave)}, g=${O.v(j, 'DESV.' + r.clave + '.G')}">
             <td class="e" th:text="${r.texto}">Dorsal</td>
-            <td class="c" th:each="o : ${O.desviacionOpciones}" th:text="${op == o.clave} ? (${o.clave == 'NORMAL'} ? '0' : (${g == ''} ? 'X' : ${g})) : ''"></td>
+            <td class="c" th:each="o : ${O.desviacionOpciones}" th:text="${op == o.clave} ? (${o.clave == 'NORMAL'} ? '0' : (${g == ''} ? 'X' : ${g})) : (${op != ''} ? '0' : '')"></td>
         </tr>
     </table>
 
@@ -205,7 +206,8 @@
 
     <table class="dos"><tr>
         <td>
-            <!-- Lasegue y Schober: 0 = negativo (columna -); 1-4 = positivo con su grado (columna +) -->
+            <!-- Lasegue y Schober: 0 = negativo (columna -); 1-4 = positivo con su grado (columna +).
+                 15-dic-2026 (SM: «nada debe quedar vacio»): capturado, la otra columna lleva 0; sin capturar, vacio. -->
             <table class="f">
                 <tr><td class="sec" colspan="4">EXPLORACIÓN</td></tr>
                 <tr><td class="sub"></td><td class="sub"></td><td class="sub c">+</td><td class="sub c">-</td></tr>
@@ -213,8 +215,8 @@
                     <tr th:each="l, ls : ${O.lados}" th:with="g=${O.v(j, 'EXP.' + r.clave + '.' + l.clave)}">
                         <td class="e" th:if="${ls.first}" rowspan="2" th:text="${r.texto}">Lasègue</td>
                         <td class="e" th:text="${l.texto}">Der.</td>
-                        <td class="c" th:text="${g != '' and g != '0'} ? ${g} : ''"></td>
-                        <td class="c" th:text="${g == '0'} ? '0' : ''"></td>
+                        <td class="c" th:text="${g}"></td>
+                        <td class="c" th:text="${g != ''} ? '0' : ''"></td>
                     </tr>
                 </th:block>
             </table>

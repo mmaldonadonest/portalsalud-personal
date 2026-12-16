@@ -1387,10 +1387,11 @@
                 var op = exOsteoPaneAviso();
                 if (op && op.dataset.loaded !== 'true') { cargarPaneExamen(op); }
             };
-            // 11-dic-2026 (usuario: «a + aviso»): solo el post incapacidad (tipo 4); el pane del Osteomuscular si aplica
+            // 11-dic-2026 (usuario: «a + aviso»): solo el post incapacidad (tipo 4). 15-dic-2026 (SM, opcion c): todos
+            // los tipos. El pane del Osteomuscular si aplica
             function exOsteoPaneAviso() {
                 var acordeon = document.getElementById('examenAccordion');
-                if (!acordeon || !acordeon.classList.contains('tipo-4')) { return null; }
+                if (!acordeon) { return null; }
                 var p = acordeon.querySelector('.tab-pane[data-seccion="Osteomuscular (FT-SO-05)"]');
                 return p && !exOcultoTipo(p) ? p : null;
             }
@@ -3013,6 +3014,13 @@
                     var fechasCarta = exIniForm.querySelectorAll('input.carta-fecha');
                     var fc = fechasCarta[fechasCarta.length - 1];
                     if (fc) { fc.classList.add('is-invalid'); fc.scrollIntoView({ behavior: 'smooth', block: 'center' }); fc.focus(); }
+                    return;
+                }
+                // 15-dic-2026 (SM, opcion c): no se finaliza con el Osteomuscular (FT-SO-05) incompleto (el servidor tambien)
+                var vaciosOsteoIni = exOsteoVacios(exIniForm);
+                if (vaciosOsteoIni > 0) {
+                    pintarResultadoInline(resultEl, 'El Osteomuscular (FT-SO-05) tiene ' + vaciosOsteoIni + ' casilla(s) sin capturar.'
+                            + ' Está al final de la hoja 8 (Columna y piel): captúralas o usa «Todo normal» antes de finalizar.', true);
                     return;
                 }
                 // Antecedente en Si sin observacion (heredofamiliares, patologicos): solo AVISO. El
@@ -5152,7 +5160,8 @@
                     }
                 }
                 // 11-dic-2026 (usuario: «a + aviso»): post incapacidad con dictamen y Osteomuscular con casillas vacias ->
-                // se pregunta antes de guardar (el impreso las sacaria en blanco). El medico decide: 0 en lo vacio o así.
+                // se pregunta antes de guardar. 15-dic-2026 (SM, opcion c): en TODOS los tipos y sin «Guardar así»: o se
+                // captura o se pone 0 con el boton (el servidor tambien lo rechaza).
                 var sinAvisoOsteo = window.exOsteoSinAviso === true;
                 window.exOsteoSinAviso = false;
                 if (dictamenEl && dictamenEl.value && !sinAvisoOsteo) {
@@ -5164,10 +5173,10 @@
                             avisoEl.className = 'fs-sm mt-2';
                             avisoEl.innerHTML = '<div class="alert alert-warning py-2 mb-0">'
                                 + '<i class="ri-alert-line me-1"></i>El Osteomuscular (FT-SO-05) tiene ' + vaciosOsteo
-                                + ' casilla(s) sin capturar y se imprimirían en blanco. ¿Qué hago?'
+                                + ' casilla(s) sin capturar. No se puede guardar el dictamen hasta que esté completo:'
+                                + ' captúralas o, si todo es normal, usa el botón.'
                                 + '<div class="d-flex flex-wrap gap-2 mt-2">'
                                 + '<button type="button" class="btn btn-sm btn-success" onclick="exOsteoAviso(true)"><i class="ri-check-double-line me-1"></i>Poner 0 en lo vacío (todo normal) y guardar</button>'
-                                + '<button type="button" class="btn btn-sm btn-outline-secondary" onclick="exOsteoAviso(false)">Guardar así</button>'
                                 + '</div></div>';
                             avisoEl.scrollIntoView({ block: 'center' });
                         }

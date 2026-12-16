@@ -142,6 +142,35 @@ public final class Osteomuscular {
         return leer(json).values().stream().anyMatch(v -> v != null && !v.isBlank());
     }
 
+    /**
+     * Casillas sin capturar (15-dic-2026, SM opcion c: no se cierra un examen con el FT-SO-05 incompleto). Cuenta las
+     * mismas que llena «Todo normal»: las 5 opciones de curvatura/desviacion y los grados 0-4 de las tablas. El grado de
+     * curvatura/desviacion (.G) no cuenta: solo existe con opcion anormal y la pantalla lo arranca en 1.
+     */
+    public static int faltantes(String json) {
+        Map<String, String> m = leer(json);
+        int n = 0;
+        for (String k : clavesObligatorias()) {
+            String v = m.get(k);
+            if (v == null || v.isBlank()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    static List<String> clavesObligatorias() {
+        List<String> k = new java.util.ArrayList<>();
+        CURVATURA.forEach(r -> k.add("CURV." + r.clave()));
+        DESVIACION.forEach(r -> k.add("DESV." + r.clave()));
+        MOVILIDAD.forEach(r -> MOVILIDAD_COLUMNAS.forEach(c -> k.add("MOV." + r.clave() + "." + c.clave())));
+        EXPLORACION.forEach(r -> LADOS.forEach(l -> k.add("EXP." + r.clave() + "." + l.clave())));
+        PALPACION.forEach(r -> PALPACION_COLUMNAS.forEach(c -> k.add("PALP." + r.clave() + "." + c.clave())));
+        ARTICULACIONES.forEach(a -> LADOS.forEach(l -> ARTICULACION_COLUMNAS.forEach(
+                c -> k.add("ART." + a.clave() + "." + l.clave() + "." + c.clave()))));
+        return k;
+    }
+
     /** Copia ordenada (para pruebas y para depurar). */
     public static Map<String, String> ordenado(String json) {
         return new LinkedHashMap<>(leer(json));

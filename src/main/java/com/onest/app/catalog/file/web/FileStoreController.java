@@ -225,9 +225,13 @@ public class FileStoreController {
         java.util.List<String> faltan = new java.util.ArrayList<>();
         java.util.List<HistorialItem> anterioresInicial = new java.util.ArrayList<>();
         try {
-            java.util.Map<java.time.LocalDate, ExamenHistoricoRepository.Registro> porDia = new java.util.LinkedHashMap<>();
+            // 15-dic-2026 (SM, opcion A): uno por dia POR TIPO de examen. Antes era uno por dia a secas y, si el mismo
+            // dia habia varios tipos (periodico, post incapacidad... y el EMNI al final), solo se veia el ultimo.
+            java.util.Map<String, ExamenHistoricoRepository.Registro> porDia = new java.util.LinkedHashMap<>();
             for (ExamenHistoricoRepository.Registro r : examenesPortal.listar(nss, 500)) {
-                porDia.putIfAbsent(r.fechaExamen().toLocalDate(), r); // viene ordenado: el primero del dia es el ultimo guardado
+                String clave = r.fechaExamen().toLocalDate() + "|" + r.origen() + "|"
+                        + (r.tipoExamen() == null ? "" : r.tipoExamen().trim());
+                porDia.putIfAbsent(clave, r); // viene ordenado: el primero de cada dia y tipo es el ultimo guardado
             }
             // C-008: PDF guardado de cada examen (desde el 19-nov-2026); si la consulta falla, el historial sigue sin el
             java.util.Map<Long, com.onest.app.catalog.file.repository.FsFileRepository.ConTipo> pdfs = java.util.Map.of();

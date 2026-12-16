@@ -204,6 +204,28 @@ public class ExamenService {
      * Mensaje de error si la carta va marcada Si sin una fecha de cumplimiento valida (yyyy-MM-dd), o null si esta bien.
      * flag/fecha son los valores tal como llegan del formulario (pueden ser null).
      */
+    /**
+     * 15-dic-2026 (SM, opcion c): un examen no se cierra (dictamen) con el Osteomuscular FT-SO-05 incompleto; va en
+     * todos los tipos. jsonNuevo = el que viene del formulario; null si no vino (pane sin abrir) -> se revisa el guardado.
+     * Devuelve el mensaje de error o null.
+     */
+    public String errorOsteoIncompleto(String nss, String jsonNuevo) {
+        String json = jsonNuevo;
+        if (json == null) {
+            try {
+                json = tags.latestByNssAndTypePrefix(normalizeNss(nss), Osteomuscular.TAG).get(Osteomuscular.TAG);
+            } catch (RuntimeException ex) {
+                json = null;
+            }
+        }
+        int faltan = Osteomuscular.faltantes(json);
+        if (faltan == 0) {
+            return null;
+        }
+        return "El Osteomuscular (FT-SO-05) tiene " + faltan + " casilla" + (faltan == 1 ? "" : "s")
+                + " sin capturar. Captúralas o usa «Todo normal» (pone 0 en lo vacío) antes de guardar el dictamen.";
+    }
+
     public static String errorCartaFecha(String flag, String fecha) {
         if (flag == null || !"SI".equalsIgnoreCase(flag.trim())) {
             return null;
@@ -1189,6 +1211,14 @@ public class ExamenService {
         String dictamenForm = c.get("SERV_MED_RESULTADO_EXAMEN.DICTAMEN");
         if (dictamenForm != null && !dictamenForm.isBlank()) {
             nuevosTags.put(TAG_DICTAMEN_PENDIENTE, PENDIENTE_ESTUDIOS.equals(dictamenForm.trim()) ? "1" : "");
+        }
+        // 15-dic-2026 (SM): con dictamen (cierre del examen) el Osteomuscular tiene que estar completo
+        String dictamenCierre = c.get("SERV_MED_RESULTADO_EXAMEN.DICTAMEN");
+        if (dictamenCierre != null && !dictamenCierre.isBlank()) {
+            String errorOsteo = errorOsteoIncompleto(limpio, nuevosTags.get(Osteomuscular.TAG));
+            if (errorOsteo != null) {
+                throw new IllegalArgumentException(errorOsteo);
+            }
         }
         Map<String, String> tagsTrabajos = separarTrabajos(c);
         // E-032 (11-nov): migraña con Ñ -> el WS la lee sin Ñ; la conversion vive en BiowsExamenClient.writeKey
