@@ -152,6 +152,9 @@ public class ExpedienteController {
             model.addAttribute("medDet", medDet);
             model.addAttribute("medicamentosDet", com.onest.app.catalog.expediente.service.FormatosConsultaService.medicamentosGuardados(medDet));
             model.addAttribute("pruebaDet", pruebaDet);
+            // 21-dic-2026: Control ECD (glucosa, trigliceridos, colesterol); vacio en consultas anteriores
+            model.addAttribute("ecdDet", detalle == null ? java.util.Map.<String, String>of() : camposFormato(
+                    com.onest.app.catalog.expediente.service.FormatosConsultaService.ECD, nssDet, relDet));
             // FT-SO-38: boton y resumen solo si la consulta trae nota de fisioterapia
             var fisioDet = detalle == null ? java.util.Map.<String, String>of() : fisioFechas(nssDet, relDet);
             model.addAttribute("tieneFisio", !fisioDet.isEmpty());

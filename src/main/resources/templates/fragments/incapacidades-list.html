@@ -125,14 +125,15 @@
                         </thead>
                         <tbody>
                             <tr th:each="i : ${incapacidades}" th:attr="data-ramo=${i.ramo}, data-rubro=${i.rubro}">
-                                <td th:text="${i.fechaConsulta}">-</td>
+                                <!-- 17-dic-2026: fechas ISO del WS a dd/MM/yyyy[ HH:mm], sin convertir la Z (ver fecha()) -->
+                                <td th:text="${T(com.onest.app.catalog.expediente.service.DocumentoImpresoService).fecha(i.fechaConsulta)}">-</td>
                                 <td th:text="${i.folioIncapacidad}">-</td>
                                 <td th:text="${i.rubro}">-</td>
                                 <td th:text="${ramoLabels.get(i.ramo) ?: i.ramo}">-</td>
                                 <td th:text="${i.tipoIncapacidad}">-</td>
                                 <td th:text="${i.diasAutorizados}">-</td>
-                                <td th:text="${i.fechaInicio}">-</td>
-                                <td th:text="${i.fechaTermino}">-</td>
+                                <td th:text="${T(com.onest.app.catalog.expediente.service.DocumentoImpresoService).fecha(i.fechaInicio)}">-</td>
+                                <td th:text="${T(com.onest.app.catalog.expediente.service.DocumentoImpresoService).fecha(i.fechaTermino)}">-</td>
                                 <td th:text="${i.costo}">-</td>
                                 <td class="text-center" data-no-export>
                                     <button type="button" class="btn btn-sm btn-outline-info"

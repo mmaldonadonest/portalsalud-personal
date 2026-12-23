@@ -31,6 +31,9 @@ public class FormatosConsultaService {
     public static final String PERMANENTE = "PERMANENTE";
     static final String GRUPO_MEDICAMENTO = "PASE_MEDICAMENTO_FTSO29";
     static final String GRUPO_PRUEBAS = "PRUEBAS_ESPECIALES_FTSO23";
+    /** 21-dic-2026: Control ECD de cualquier consulta, "ECD.&lt;rel&gt;.CONTROL|GLUCOSA|TRIGLICERIDOS|COLESTEROL". */
+    public static final String ECD = "ECD";
+    static final String GRUPO_ECD = "CONTROL_ECD";
 
     /** Un renglon del pase de medicamento. */
     public record Medicamento(String medicamento, String gramaje, String duracion, String frecuencia) {
@@ -59,6 +62,33 @@ public class FormatosConsultaService {
         }
         if (esPruebas(form.getTipoConsulta()) && limpio(form.getPruebaAnticuerpos()).isEmpty()) {
             return "En pruebas especiales indica la prueba (anticuerpos contra...).";
+        }
+        return errorEcd(form);
+    }
+
+    /** Control ECD: Si o No (o vacio, consulta por otra via); con Si, los tres valores obligatorios y numericos. */
+    static String errorEcd(ConsultaAltaForm form) {
+        String ecd = limpio(form.getEcd()).toUpperCase();
+        if (!ecd.isEmpty() && !ecd.equals("SI") && !ecd.equals("NO")) {
+            return "Control ECD: elige Sí o No.";
+        }
+        Map<String, String> valores = new LinkedHashMap<>();
+        valores.put("Glucosa", form.getGlucosa());
+        valores.put("Triglicéridos", form.getTrigliceridos());
+        valores.put("Colesterol", form.getColesterol());
+        List<String> faltan = new ArrayList<>();
+        for (Map.Entry<String, String> e : valores.entrySet()) {
+            String v = limpio(e.getValue());
+            if (v.isEmpty()) {
+                if (ecd.equals("SI")) {
+                    faltan.add(e.getKey());
+                }
+            } else if (!v.matches("\\d{1,4}(\\.\\d{1,2})?")) {
+                return "Control ECD: " + e.getKey() + " debe ser un número (mg/dL).";
+            }
+        }
+        if (!faltan.isEmpty()) {
+            return "Con Control ECD en Sí captura: " + String.join(", ", faltan) + ".";
         }
         return null;
     }
@@ -93,6 +123,15 @@ public class FormatosConsultaService {
             c.put("LUGAR", form.getPruebaLugar());
             c.put("RESULTADO", form.getPruebaResultado());
             escribir(nss, PRUEBAS, rel, c, GRUPO_PRUEBAS);
+        }
+        String ecd = limpio(form.getEcd()).toUpperCase();
+        if (!ecd.isEmpty()) {
+            Map<String, String> c = new LinkedHashMap<>();
+            c.put("CONTROL", ecd);
+            c.put("GLUCOSA", form.getGlucosa());
+            c.put("TRIGLICERIDOS", form.getTrigliceridos());
+            c.put("COLESTEROL", form.getColesterol());
+            escribir(nss, ECD, rel, c, GRUPO_ECD);
         }
     }
 

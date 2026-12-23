@@ -2610,11 +2610,12 @@
 </th:block>
 <!--/* FT-SO-05 Cuestionario osteomuscular (9-nov-2026): una hoja mas, en TODOS los tipos de examen */-->
 <tr th:replace="~{fragments/osteomuscular :: impreso}"></tr>
-<!--/* C-069 Prueba de Ishihara (10-nov-2026): solo si se capturo. 7-dic-2026 (SM): examen inicial (1) y periodico (2) */-->
-<th:block th:if="${d.v('TIPO_CODIGO') == '1' or d.v('TIPO_CODIGO') == '2'}"><th:block th:replace="~{fragments/ishihara :: impreso}"></th:block></th:block>
+<!--/* C-069 Prueba de Ishihara (10-nov-2026): solo si se capturo. 7-dic-2026 (SM): examen inicial (1) y periodico (2).
+     22-dic-2026: tambien inicial (7) y periodico (8) de mantenimiento, donde ahora se captura */-->
+<th:block th:if="${#lists.contains({'1','2','7','8'}, d.v('TIPO_CODIGO'))}"><th:block th:replace="~{fragments/ishihara :: impreso}"></th:block></th:block>
 <!--/* Pruebas adicionales FT-SO-08, FT-SO-10, FT-SO-01 y FT-SO-14 (27-nov-2026): EMNI (1) y periodico (2), donde se
-     capturan; cada hoja solo si se requirio */-->
-<th:block th:if="${d.v('TIPO_CODIGO') == '1' or d.v('TIPO_CODIGO') == '2'}">
+     capturan; cada hoja solo si se requirio. 22-dic-2026: tambien 7 y 8 (mantenimiento) */-->
+<th:block th:if="${#lists.contains({'1','2','7','8'}, d.v('TIPO_CODIGO'))}">
     <th:block th:replace="~{fragments/pruebas-adicionales :: impresoFtso08}"></th:block>
     <th:block th:replace="~{fragments/pruebas-adicionales :: impresoFtso10}"></th:block>
     <th:block th:replace="~{fragments/pruebas-adicionales :: impresoFtso01}"></th:block>

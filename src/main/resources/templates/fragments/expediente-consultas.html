@@ -48,7 +48,9 @@
                         <tbody>
                             <tr th:each="c : ${consultas}"
                                 th:classappend="${c.esAccidente()} ? 'table-warning'">
-                                <td th:text="${c.fechaConsulta}">-</td>
+                                <!-- 17-dic-2026: el WS manda «2026-12-17T08:26:36Z»; se muestra dd/MM/yyyy HH:mm. La hora
+                                     NO se convierte: ORDS pone la Z sobre la hora de Mexico de la BD (ver fecha()). -->
+                                <td th:text="${T(com.onest.app.catalog.expediente.service.DocumentoImpresoService).fecha(c.fechaConsulta)}">-</td>
                                 <td>
                                     <span th:text="${tipoLabels.get(c.tipoConsulta) ?: c.tipoConsulta}">-</span>
                                     <span th:if="${c.esAccidente()}"

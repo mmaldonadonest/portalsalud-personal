@@ -106,6 +106,19 @@
             </div>
         </div>
 
+        <!-- 21-dic-2026: Control ECD (solo consultas capturadas desde ese dia; las anteriores no lo traen) -->
+        <div th:if="${ecdDet != null and !ecdDet.isEmpty()}" class="row g-3 mt-0">
+            <div class="col-md-3" th:each="campo : ${ {
+                    {'Control ECD', ecdDet['CONTROL'] == 'SI' ? 'Sí' : (ecdDet['CONTROL'] == 'NO' ? 'No' : '')},
+                    {'Glucosa (mg/dL)', ecdDet['GLUCOSA']},
+                    {'Triglicéridos (mg/dL)', ecdDet['TRIGLICERIDOS']},
+                    {'Colesterol (mg/dL)', ecdDet['COLESTEROL']}
+                } }">
+                <label class="form-label mb-1 text-muted fs-sm" th:text="${campo[0]}">Campo</label>
+                <input type="text" readonly class="form-control form-control-sm" th:value="${campo[1]}">
+            </div>
+        </div>
+
         <!-- Formatos de la consulta, para verlos sin imprimir (20-oct-2026; SM: el resultado de la prueba se
              guarda "para visualizacion") -->
         <div th:if="${tienePruebas}" class="mt-4">

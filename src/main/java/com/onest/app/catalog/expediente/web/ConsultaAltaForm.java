@@ -30,6 +30,13 @@ public class ConsultaAltaForm {
     private String tratamiento;
     private String firma;
 
+    // 21-dic-2026 (Word SM 18-dic + excel, pregunta 2 = todos los tipos): Control ECD Si/No; con Si, glucosa,
+    // trigliceridos y colesterol obligatorios. El WS de consulta no los tiene: van a SERV_MED_TAG (FormatosConsultaService).
+    private String ecd;
+    private String glucosa;
+    private String trigliceridos;
+    private String colesterol;
+
     // Pase de salida FT-SO-02 (20-oct-2026), solo con tipo "pase_salida": el WS no tiene estos campos;
     // van a SERV_MED_TAG ligados al idArchivoRel de la consulta (PaseSalidaService).
     // C-030 (18-nov-2026): casilla «Generar pase de salida» en cualquier consulta (SI = generar)

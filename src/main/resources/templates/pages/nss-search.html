@@ -922,6 +922,20 @@
                 if (el) { el.focus(); }
             }
 
+            // 21-dic-2026 (Word SM 18-dic): Control ECD en Sí = glucosa, triglicéridos y colesterol obligatorios. Se
+            // les pone data-consulta-req para que los revise el mismo candado de los signos vitales.
+            window.consultaEcd = function () {
+                var sel = document.getElementById('ecd');
+                var si = sel && sel.value === 'SI';
+                ['glucosa', 'trigliceridos', 'colesterol'].forEach(function (id) {
+                    var el = document.getElementById(id);
+                    if (!el) { return; }
+                    if (si) { el.setAttribute('data-consulta-req', '1'); } else { el.removeAttribute('data-consulta-req'); el.classList.remove('is-invalid'); }
+                    var ast = document.querySelector('label[for="' + id + '"] .ecd-req');
+                    if (ast) { ast.hidden = !si; }
+                });
+            };
+
             window.guardarConsulta = function (btn) {
                 // 8-dic-2026 (lamina 3 de SM): signos vitales y motivo obligatorios en todos los tipos
                 var fReq = document.getElementById('consultaAltaForm');
@@ -1023,6 +1037,7 @@
                         if (filasMed) { filasMed.innerHTML = ''; }
                         toggleFormatosConsulta();
                         osteoObligatorio();
+                        consultaEcd();   // el reset regresa ECD a «No»: quitar los obligatorios de glucosa/trig/colest
                         var resEl = document.getElementById('consultaGuardarResult');
                         extras.forEach(function (x) {
                             var a = document.createElement('a');

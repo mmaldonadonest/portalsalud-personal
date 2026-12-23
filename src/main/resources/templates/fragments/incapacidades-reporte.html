@@ -63,7 +63,8 @@
                 </thead>
                 <tbody>
                     <tr th:each="r : ${reporte}" th:attr="data-ramo=${r.ramo}, data-rubro=${r.rubro}">
-                        <td th:text="${r.fechaConsulta}">-</td>
+                        <!-- 17-dic-2026: fechas ISO del WS a dd/MM/yyyy[ HH:mm], sin convertir la Z (ver fecha()) -->
+                        <td th:text="${T(com.onest.app.catalog.expediente.service.DocumentoImpresoService).fecha(r.fechaConsulta)}">-</td>
                         <td th:text="${r.folioIncapacidad}">-</td>
                         <td th:text="${r.nss}">-</td>
                         <td th:text="${r.nombre}">-</td>
@@ -72,8 +73,8 @@
                         <td th:text="${r.rubro}">-</td>
                         <td th:text="${ramoLabels.get(r.ramo) ?: r.ramo}">-</td>
                         <td th:text="${r.tipoIncapacidad}">-</td>
-                        <td th:text="${r.fechaInicio}">-</td>
-                        <td th:text="${r.fechaTermino}">-</td>
+                        <td th:text="${T(com.onest.app.catalog.expediente.service.DocumentoImpresoService).fecha(r.fechaInicio)}">-</td>
+                        <td th:text="${T(com.onest.app.catalog.expediente.service.DocumentoImpresoService).fecha(r.fechaTermino)}">-</td>
                         <td th:text="${r.diasAutorizados}">-</td>
                         <td th:text="${r.salarioIntegrado}">-</td>
                         <td th:text="${r.costo}">-</td>

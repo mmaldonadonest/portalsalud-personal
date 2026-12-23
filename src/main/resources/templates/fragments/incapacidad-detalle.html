@@ -36,7 +36,9 @@
                     {'Salario acumulado', d.salarioAcumulado}
                 } }">
                 <label class="form-label mb-1 text-muted fs-sm" th:text="${campo[0]}">Campo</label>
-                <input type="text" readonly class="form-control form-control-sm" th:value="${campo[1]}">
+                <!-- 17-dic-2026: las fechas ISO del WS salen dd/MM/yyyy[ HH:mm] (sin convertir la Z); lo demas igual -->
+                <input type="text" readonly class="form-control form-control-sm"
+                       th:value="${T(com.onest.app.catalog.expediente.service.DocumentoImpresoService).fecha(campo[1] == null ? null : '' + campo[1])}">
             </div>
             <div class="col-md-6">
                 <label class="form-label mb-1 text-muted fs-sm">Goce de sueldo</label>

@@ -130,6 +130,29 @@
                     <input type="number" step="0.1" class="form-control" name="temperatura" id="temperatura" data-consulta-req="1" placeholder="Temp.">
                 </div>
 
+                <!-- 21-dic-2026 (Word SM 18-dic; excel pregunta 2 = todos los tipos de consulta): «Control ECD Sí / No»;
+                     con Sí, glucosa, triglicéridos y colesterol obligatorios (consultaEcd en nss-search; el servidor lo
+                     revisa en FormatosConsultaService.errorEcd). Van a SERV_MED_TAG «ECD.<rel>.*»: el WS no los tiene. -->
+                <div class="col-md-3">
+                    <label class="form-label" for="ecd">Control ECD</label>
+                    <select class="form-select" name="ecd" id="ecd" onchange="consultaEcd();">
+                        <option value="NO" selected>No</option>
+                        <option value="SI">Sí</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="glucosa">Glucosa (mg/dL) <span class="text-danger ecd-req" hidden>*</span></label>
+                    <input type="number" step="0.01" min="0" class="form-control" name="glucosa" id="glucosa" placeholder="GLUC">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="trigliceridos">Triglicéridos (mg/dL) <span class="text-danger ecd-req" hidden>*</span></label>
+                    <input type="number" step="0.01" min="0" class="form-control" name="trigliceridos" id="trigliceridos" placeholder="TRIG">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="colesterol">Colesterol (mg/dL) <span class="text-danger ecd-req" hidden>*</span></label>
+                    <input type="number" step="0.01" min="0" class="form-control" name="colesterol" id="colesterol" placeholder="COLEST">
+                </div>
+
                 <div class="col-12">
                     <label class="form-label" for="motivo">Motivo de consulta <span class="text-danger">*</span></label>
                     <textarea class="form-control" name="motivo" id="motivo" data-consulta-req="1" rows="2"></textarea>
