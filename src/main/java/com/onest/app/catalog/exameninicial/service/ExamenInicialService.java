@@ -178,6 +178,10 @@ public class ExamenInicialService {
     private static final String CAMPO_AGENCIA = "agenciaExamen";
     /** Motivo del examen para el consentimiento FT-SO-11 (27-nov-2026), en la ficha; tag EXM_MOTIVO_EXAMEN. */
     private static final String CAMPO_MOTIVO = "motivoExamen";
+    /** 30-dic-2026: la pantalla manda "1" si al finalizar quedaron campos sin capturar (solo cuenta con No apto). */
+    private static final String CAMPO_INCOMPLETO = "exIniIncompleto";
+    /** Marca del No apto que omitio secciones: con "1" el FT-SO-04 se imprime en una hoja (ficha + dictamen). */
+    public static final String TAG_NOAPTO_CORTO = "EXM_NOAPTO_CORTO";
 
     /** Clave del borrador con el telefono actualizado del trabajador (solo Portal Salud). */
     private static final String CAMPO_TELEFONO = "telefonoSalud";
@@ -823,6 +827,14 @@ public class ExamenInicialService {
         if (b.getOrDefault("SERV_MED_DIAGNOSTICO.OBSERVACIONES", "").isBlank()) {
             throw new IllegalArgumentException("Captura el diagnóstico desde el catálogo ICD (hoja 10) antes de finalizar");
         }
+        // 30-dic-2026 (SM): el No apto omite las secciones de captura (resp. 1: Osteomuscular incluido) pero pide el
+        // motivo por escrito (resp. 2). Va en las Observaciones del resultado, que el FT-SO-04 imprime bajo «Si no es
+        // apto ... cite las anormalidades descalificantes».
+        boolean noApto = ExamenService.NO_APTO.equals(dictamen.trim());
+        if (noApto && b.getOrDefault("SERV_MED_RESULTADO_EXAMEN.OBSERVACIONES", "").isBlank()) {
+            throw new IllegalArgumentException("Con dictamen «No apto» escribe el motivo en las Observaciones del resultado (hoja 10)"
+                    + " antes de finalizar");
+        }
         // FT-SO-31 (13-nov-2026): la pregunta se contesta siempre (Sí o N/A) y con Sí el dictamen va completo.
         // Se valida ANTES del WS: si no, el examen quedaba guardado y el dictamen sin expedir.
         String emitir = b.getOrDefault(CAMPO_EMITIR, "").trim();
@@ -837,8 +849,13 @@ public class ExamenInicialService {
             throw new IllegalArgumentException(errorCarta + " Está en Pruebas adicionales y junto al dictamen (hoja 10).");
         }
         // 15-dic-2026 (SM, opcion c): no se finaliza con el Osteomuscular incompleto. Antes del WS, como la carta.
-        String errorOsteo = examenService.errorOsteoIncompleto(limpio,
+        String errorOsteoReal = examenService.errorOsteoIncompleto(limpio,
                 b.get(com.onest.app.catalog.examen.service.Osteomuscular.CAMPO));
+        String errorOsteo = noApto ? null : errorOsteoReal;
+        // 30-dic-2026 (usuario): el impreso de una hoja es solo para el No apto que SI omitio secciones; capturado
+        // completo se imprime completo. La pantalla manda si quedaron campos vacios (CAMPO_INCOMPLETO) y aqui se suma
+        // el Osteomuscular. La marca la lee el impreso (formato-emle :: ftso04); examenes anteriores no la tienen.
+        boolean noAptoCorto = noApto && ("1".equals(b.get(CAMPO_INCOMPLETO)) || errorOsteoReal != null);
         if (errorOsteo != null) {
             throw new IllegalArgumentException(errorOsteo + " Está al final de la hoja 8 (Columna y piel).");
         }
@@ -888,6 +905,7 @@ public class ExamenInicialService {
         // consentimiento (27-nov-2026) tambien: el formato sigue siendo el inicial (tipo 1), solo cambia lo subrayado
         tags.upsert(limpio, com.onest.app.catalog.examen.service.ExamenDocumentoService.TAG_MOTIVO,
                 motivoExamen(b.get(CAMPO_MOTIVO)), "PERMISO_EXAMEN", usuarioActual());
+        tags.upsert(limpio, TAG_NOAPTO_CORTO, noAptoCorto ? "1" : "", "PERMISO_EXAMEN", usuarioActual());
         datosGeneralesExamenService.guardarDesdeInicial(limpio, Map.of("tipoExamen", TIPO_ADMISION,
                 "spo2", b.getOrDefault("spo2", ""), "cintura", b.getOrDefault("cintura", ""), "cadera", b.getOrDefault("cadera", "")));
         String proceso = examenService.guardar(limpio, camposWs, firmaFinal, ExamenHistoricoRepository.ORIGEN_INICIAL);

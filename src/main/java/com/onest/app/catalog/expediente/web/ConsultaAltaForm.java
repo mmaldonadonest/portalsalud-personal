@@ -36,6 +36,12 @@ public class ConsultaAltaForm {
     private String glucosa;
     private String trigliceridos;
     private String colesterol;
+    // 30-dic-2026 (catalogo SM): intervenciones del Control ECD, claves 1-6 (FormatosConsultaService.INTERVENCIONES_ECD)
+    private java.util.List<String> ecdIntervencion;
+    // 30-dic-2026 (SM): cintura y cadera en cm y status del carnet (FormatosConsultaService.STATUS_ECD)
+    private String ecdCintura;
+    private String ecdCadera;
+    private String ecdStatus;
 
     // Pase de salida FT-SO-02 (20-oct-2026), solo con tipo "pase_salida": el WS no tiene estos campos;
     // van a SERV_MED_TAG ligados al idArchivoRel de la consulta (PaseSalidaService).

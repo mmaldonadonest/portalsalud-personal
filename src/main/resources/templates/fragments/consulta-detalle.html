@@ -112,10 +112,18 @@
                     {'Control ECD', ecdDet['CONTROL'] == 'SI' ? 'Sí' : (ecdDet['CONTROL'] == 'NO' ? 'No' : '')},
                     {'Glucosa (mg/dL)', ecdDet['GLUCOSA']},
                     {'Triglicéridos (mg/dL)', ecdDet['TRIGLICERIDOS']},
-                    {'Colesterol (mg/dL)', ecdDet['COLESTEROL']}
+                    {'Colesterol (mg/dL)', ecdDet['COLESTEROL']},
+                    {'Cintura (cm)', ecdDet['CINTURA']},
+                    {'Cadera (cm)', ecdDet['CADERA']},
+                    {'Status', ecdStatusDet}
                 } }">
                 <label class="form-label mb-1 text-muted fs-sm" th:text="${campo[0]}">Campo</label>
                 <input type="text" readonly class="form-control form-control-sm" th:value="${campo[1]}">
+            </div>
+            <!-- 30-dic-2026: intervenciones del ECD (consultas anteriores no las traen) -->
+            <div class="col-12" th:if="${ecdIntervDet != null and !#strings.isEmpty(ecdIntervDet)}">
+                <label class="form-label mb-1 text-muted fs-sm">Intervenciones</label>
+                <input type="text" readonly class="form-control form-control-sm" th:value="${ecdIntervDet}">
             </div>
         </div>
 

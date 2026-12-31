@@ -34,6 +34,85 @@ public class FormatosConsultaService {
     /** 21-dic-2026: Control ECD de cualquier consulta, "ECD.&lt;rel&gt;.CONTROL|GLUCOSA|TRIGLICERIDOS|COLESTEROL". */
     public static final String ECD = "ECD";
     static final String GRUPO_ECD = "CONTROL_ECD";
+    /**
+     * 30-dic-2026 (catalogo de SM, imagen CLAVE / INTERVENCIONES): intervenciones del Control ECD. Con ECD en Si se
+     * elige una o varias (al menos una). Se guarda la clave separada por comas en "ECD.&lt;rel&gt;.INTERVENCIONES".
+     */
+    public static final Map<String, String> INTERVENCIONES_ECD;
+    static {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("1", "Alimentación");
+        m.put("2", "Activación física");
+        m.put("3", "Autocuidado");
+        m.put("4", "Signos de alarma");
+        m.put("5", "Tratamiento");
+        m.put("6", "Prevención de complicaciones");
+        INTERVENCIONES_ECD = java.util.Collections.unmodifiableMap(m);
+    }
+
+    /**
+     * 30-dic-2026 (nomenclatura de SM, «NOMENCLATURA DEL ESTATUS»): estatus del carnet ECD. Uno solo; con ECD en Si es
+     * obligatorio. Se guarda la clave en "ECD.&lt;rel&gt;.STATUS".
+     */
+    public static final Map<String, String> STATUS_ECD;
+    static {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("ING", "Inicia carnet");
+        m.put("VC", "Vigente con seguimiento");
+        m.put("VS", "Vigente sin seguimiento");
+        m.put("BAJA", "Baja de ONEST");
+        m.put("ALTA", "Alta de carnet");
+        m.put("CAM", "Cambio de predio/cuenta");
+        m.put("INC", "Incapacidad");
+        STATUS_ECD = java.util.Collections.unmodifiableMap(m);
+    }
+
+    /** "VC" -> "VC · Vigente con seguimiento" (para el detalle). */
+    public static String etiquetaStatus(String clave) {
+        if (clave == null || clave.isBlank()) {
+            return "";
+        }
+        String k = clave.trim();
+        return STATUS_ECD.containsKey(k) ? k + " · " + STATUS_ECD.get(k) : k;
+    }
+
+    /** "1,4" -> "Alimentación, Signos de alarma" (para el detalle). Claves desconocidas se muestran tal cual. */
+    public static String etiquetasIntervenciones(String claves) {
+        if (claves == null || claves.isBlank()) {
+            return "";
+        }
+        List<String> r = new ArrayList<>();
+        for (String c : claves.split(",")) {
+            String k = c.trim();
+            if (!k.isEmpty()) {
+                r.add(INTERVENCIONES_ECD.getOrDefault(k, k));
+            }
+        }
+        return String.join(", ", r);
+    }
+
+    /** Claves elegidas, sin repetir, en el orden del catalogo; null si viene alguna que no es del catalogo. */
+    static List<String> intervenciones(ConsultaAltaForm form) {
+        List<String> elegidas = form.getEcdIntervencion() == null ? List.of() : form.getEcdIntervencion();
+        java.util.Set<String> set = new java.util.HashSet<>();
+        for (String e : elegidas) {
+            String k = limpio(e);
+            if (k.isEmpty()) {
+                continue;
+            }
+            if (!INTERVENCIONES_ECD.containsKey(k)) {
+                return null;
+            }
+            set.add(k);
+        }
+        List<String> r = new ArrayList<>();
+        INTERVENCIONES_ECD.keySet().forEach(k -> {
+            if (set.contains(k)) {
+                r.add(k);
+            }
+        });
+        return r;
+    }
 
     /** Un renglon del pase de medicamento. */
     public record Medicamento(String medicamento, String gramaje, String duracion, String frecuencia) {
@@ -87,8 +166,36 @@ public class FormatosConsultaService {
                 return "Control ECD: " + e.getKey() + " debe ser un número (mg/dL).";
             }
         }
+        // 30-dic-2026: cintura y cadera (cm), mismas reglas que los tres de laboratorio
+        Map<String, String> medidas = new LinkedHashMap<>();
+        medidas.put("Cintura", form.getEcdCintura());
+        medidas.put("Cadera", form.getEcdCadera());
+        for (Map.Entry<String, String> e : medidas.entrySet()) {
+            String v = limpio(e.getValue());
+            if (v.isEmpty()) {
+                if (ecd.equals("SI")) {
+                    faltan.add(e.getKey());
+                }
+            } else if (!v.matches("\\d{1,3}(\\.\\d{1,2})?")) {
+                return "Control ECD: " + e.getKey() + " debe ser un número (cm).";
+            }
+        }
+        String status = limpio(form.getEcdStatus());
+        if (!status.isEmpty() && !STATUS_ECD.containsKey(status)) {
+            return "Control ECD: status no válido.";
+        }
+        if (status.isEmpty() && ecd.equals("SI")) {
+            faltan.add("Status");
+        }
         if (!faltan.isEmpty()) {
             return "Con Control ECD en Sí captura: " + String.join(", ", faltan) + ".";
+        }
+        List<String> interv = intervenciones(form);
+        if (interv == null) {
+            return "Control ECD: intervención no válida.";
+        }
+        if (ecd.equals("SI") && interv.isEmpty()) {
+            return "Con Control ECD en Sí elige al menos una intervención.";
         }
         return null;
     }
@@ -131,6 +238,11 @@ public class FormatosConsultaService {
             c.put("GLUCOSA", form.getGlucosa());
             c.put("TRIGLICERIDOS", form.getTrigliceridos());
             c.put("COLESTEROL", form.getColesterol());
+            c.put("CINTURA", form.getEcdCintura());
+            c.put("CADERA", form.getEcdCadera());
+            c.put("STATUS", form.getEcdStatus());
+            List<String> interv = intervenciones(form);
+            c.put("INTERVENCIONES", interv == null ? "" : String.join(",", interv));
             escribir(nss, ECD, rel, c, GRUPO_ECD);
         }
     }

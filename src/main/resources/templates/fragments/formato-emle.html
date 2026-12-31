@@ -582,8 +582,17 @@
 
 <!-- ======================================================================= FT-SO-04 y FT-SO-19 (tipos 1 y 7) -->
 <!--/* 19 = 04 + antecedentes laborales especificos y sin diagnostico; reparte las hojas un poco distinto */-->
-<th:block th:fragment="ftso04" th:with="t=${d.v('TIPO_CODIGO')},
+<!--/* 30-dic-2026 (SM, resp. 3 b): el No apto que OMITIO secciones se imprime solo con la ficha y el dictamen, en una
+     hoja (encabezado «Hoja 1 de 1», ficha + cierre: diagnostico, plan, resultado con el motivo y firmas). Marca
+     EXM_NOAPTO_CORTO = 1 (la pone el EMNI al finalizar). Un No apto capturado completo, o anterior, sale completo. */-->
+<th:block th:fragment="ftso04" th:with="t=${d.v('TIPO_CODIGO')}, noApto=${d.v('DICTAMEN') == 'No apto' and d.v('EXM_NOAPTO_CORTO') == '1'},
         cert=${t == '7'} ? 'YO CERTIFICO QUE LOS DATOS ANTERIORMENTE PROPORCIONADOS SON VERDADEROS Y ESTOY CONSCIENTE QUE CUALQUIER OMISIÓN O FALSIFICACIÓN PUEDEN SER MOTIVO DE DESPIDO, Y AUTORIZO AL SERVICIO MÉDICO DE LA COMPAÑÍA PARA QUE REALICE LOS EXÁMENES NECESARIOS CON MOTIVO DE MI TRABAJO PARA DETECCIÓN OPORTUNA Y ESTUDIO DE ENFERMEDADES O ACCIDENTES' : 'BAJO PROTESTA DE DECIR VERDAD CERTIFICO QUE LOS DATOS ANTERIORMENTE PROPORCIONADOS SON VERDADEROS Y ESTOY CONSCIENTE QUE CUALQUIER OMISIÓN O FALSIFICACIÓN PUEDEN SER MOTIVO DE DESPIDO, Y AUTORIZO AL SERVICIO MÉDICO DE LA COMPAÑÍA PARA QUE REALICE LOS EXÁMENES NECESARIOS CON MOTIVO DE MI TRABAJO PARA DETECCIÓN OPORTUNA Y ESTUDIO DE ENFERMEDADES O ACCIDENTES'">
+<tr class="hoja" th:if="${noApto}"><td><div class="emle">
+    <th:block th:replace="~{fragments/formato-emle :: encabezado(1, 1)}"></th:block>
+    <th:block th:replace="~{fragments/formato-emle :: ficha(true)}"></th:block>
+    <th:block th:replace="~{fragments/formato-emle :: cierre(${t != '7'}, true, 'ESTUDIOS REALIZADOS Y RESULTADOS', ${cert})}"></th:block>
+</div></td></tr>
+<th:block th:unless="${noApto}">
 <tr class="hoja"><td><div class="emle">
     <th:block th:replace="~{fragments/formato-emle :: encabezado(1, 3)}"></th:block>
     <th:block th:replace="~{fragments/formato-emle :: ficha(true)}"></th:block>
@@ -670,6 +679,7 @@
     <th:block th:replace="~{fragments/formato-emle :: dientes}"></th:block>
     <th:block th:replace="~{fragments/formato-emle :: cierre(${t != '7'}, true, 'ESTUDIOS REALIZADOS Y RESULTADOS', ${cert})}"></th:block>
 </div></td></tr>
+</th:block>
 </th:block>
 
 </table>

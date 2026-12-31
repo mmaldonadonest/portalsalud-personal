@@ -257,6 +257,7 @@ public class ExamenService {
      * banderas lo ven como «sin dictamen».
      */
     public static final String PENDIENTE_ESTUDIOS = "pendiente_estudios";
+    public static final String NO_APTO = "no_apto";
     public static final String TAG_DICTAMEN_PENDIENTE = "EXM_DICTAMEN_PENDIENTE";
     /** Tipo de examen «Periódico» (tipoExamenInputO). */
     public static final String TIPO_PERIODICO = "2";
@@ -1211,10 +1212,19 @@ public class ExamenService {
         String dictamenForm = c.get("SERV_MED_RESULTADO_EXAMEN.DICTAMEN");
         if (dictamenForm != null && !dictamenForm.isBlank()) {
             nuevosTags.put(TAG_DICTAMEN_PENDIENTE, PENDIENTE_ESTUDIOS.equals(dictamenForm.trim()) ? "1" : "");
+            // 30-dic-2026: el modulo Examen medico exige todo, asi que su impreso va completo: apaga la marca del
+            // No apto de una hoja que pudo dejar el EMNI (ExamenInicialService.TAG_NOAPTO_CORTO; el EMNI la pone aparte)
+            if (!ExamenHistoricoRepository.ORIGEN_INICIAL.equals(origen)) {
+                nuevosTags.put(com.onest.app.catalog.exameninicial.service.ExamenInicialService.TAG_NOAPTO_CORTO, "");
+            }
         }
         // 15-dic-2026 (SM): con dictamen (cierre del examen) el Osteomuscular tiene que estar completo
         String dictamenCierre = c.get("SERV_MED_RESULTADO_EXAMEN.DICTAMEN");
-        if (dictamenCierre != null && !dictamenCierre.isBlank()) {
+        // 30-dic-2026 (SM, resp. 1 Si): el No apto del examen inicial (EMNI) omite las secciones de captura, Osteomuscular
+        // incluido. Solo el inicial: el modulo general sigue exigiendolo.
+        boolean noAptoInicial = ExamenHistoricoRepository.ORIGEN_INICIAL.equals(origen)
+                && dictamenCierre != null && NO_APTO.equals(dictamenCierre.trim());
+        if (dictamenCierre != null && !dictamenCierre.isBlank() && !noAptoInicial) {
             String errorOsteo = errorOsteoIncompleto(limpio, nuevosTags.get(Osteomuscular.TAG));
             if (errorOsteo != null) {
                 throw new IllegalArgumentException(errorOsteo);

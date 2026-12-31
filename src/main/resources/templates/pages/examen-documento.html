@@ -2609,17 +2609,22 @@
     </div></td></tr>
 </th:block>
 <!--/* FT-SO-05 Cuestionario osteomuscular (9-nov-2026): una hoja mas, en TODOS los tipos de examen */-->
-<tr th:replace="~{fragments/osteomuscular :: impreso}"></tr>
+<!--/* 30-dic-2026 (SM, resp. 3 b): el No apto del examen inicial (1 y 7) que OMITIO secciones (marca EXM_NOAPTO_CORTO)
+     sale solo con la ficha y el dictamen (fragments/formato-emle :: ftso04): sin Osteomuscular, Ishihara ni pruebas
+     adicionales. Capturado completo sale completo. Consentimiento, aviso, FT-SO-31 y carta compromiso siguen igual. */-->
+<th:block th:with="noAptoIni=${#lists.contains({'1','7'}, d.v('TIPO_CODIGO')) and d.v('DICTAMEN') == 'No apto' and d.v('EXM_NOAPTO_CORTO') == '1'}">
+<th:block th:unless="${noAptoIni}"><tr th:replace="~{fragments/osteomuscular :: impreso}"></tr></th:block>
 <!--/* C-069 Prueba de Ishihara (10-nov-2026): solo si se capturo. 7-dic-2026 (SM): examen inicial (1) y periodico (2).
      22-dic-2026: tambien inicial (7) y periodico (8) de mantenimiento, donde ahora se captura */-->
-<th:block th:if="${#lists.contains({'1','2','7','8'}, d.v('TIPO_CODIGO'))}"><th:block th:replace="~{fragments/ishihara :: impreso}"></th:block></th:block>
+<th:block th:if="${!noAptoIni and #lists.contains({'1','2','7','8'}, d.v('TIPO_CODIGO'))}"><th:block th:replace="~{fragments/ishihara :: impreso}"></th:block></th:block>
 <!--/* Pruebas adicionales FT-SO-08, FT-SO-10, FT-SO-01 y FT-SO-14 (27-nov-2026): EMNI (1) y periodico (2), donde se
      capturan; cada hoja solo si se requirio. 22-dic-2026: tambien 7 y 8 (mantenimiento) */-->
-<th:block th:if="${#lists.contains({'1','2','7','8'}, d.v('TIPO_CODIGO'))}">
+<th:block th:if="${!noAptoIni and #lists.contains({'1','2','7','8'}, d.v('TIPO_CODIGO'))}">
     <th:block th:replace="~{fragments/pruebas-adicionales :: impresoFtso08}"></th:block>
     <th:block th:replace="~{fragments/pruebas-adicionales :: impresoFtso10}"></th:block>
     <th:block th:replace="~{fragments/pruebas-adicionales :: impresoFtso01}"></th:block>
     <th:block th:replace="~{fragments/pruebas-adicionales :: impresoFtso14}"></th:block>
+</th:block>
 </th:block>
 <!--/* FT-SO-31 (13-nov-2026): solo EMNI y solo si al finalizar se contesto «¿Desea emitir dictamen?» = Sí
      (ExamenController pone ftso31 con el dictamen expedido en ese momento). Firma: el medico del examen. */-->

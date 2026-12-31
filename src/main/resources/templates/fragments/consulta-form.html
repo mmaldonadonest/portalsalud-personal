@@ -133,33 +133,86 @@
                 <!-- 21-dic-2026 (Word SM 18-dic; excel pregunta 2 = todos los tipos de consulta): «Control ECD Sí / No»;
                      con Sí, glucosa, triglicéridos y colesterol obligatorios (consultaEcd en nss-search; el servidor lo
                      revisa en FormatosConsultaService.errorEcd). Van a SERV_MED_TAG «ECD.<rel>.*»: el WS no los tiene. -->
-                <div class="col-md-3">
-                    <label class="form-label" for="ecd">Control ECD</label>
-                    <select class="form-select" name="ecd" id="ecd" onchange="consultaEcd();">
-                        <option value="NO" selected>No</option>
-                        <option value="SI">Sí</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" for="glucosa">Glucosa (mg/dL) <span class="text-danger ecd-req" hidden>*</span></label>
-                    <input type="number" step="0.01" min="0" class="form-control" name="glucosa" id="glucosa" placeholder="GLUC">
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" for="trigliceridos">Triglicéridos (mg/dL) <span class="text-danger ecd-req" hidden>*</span></label>
-                    <input type="number" step="0.01" min="0" class="form-control" name="trigliceridos" id="trigliceridos" placeholder="TRIG">
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" for="colesterol">Colesterol (mg/dL) <span class="text-danger ecd-req" hidden>*</span></label>
-                    <input type="number" step="0.01" min="0" class="form-control" name="colesterol" id="colesterol" placeholder="COLEST">
+                <!-- 30-dic-2026 (usuario): panel azul para que el Control ECD no se pase por alto entre los signos
+                     vitales. Solo es marco visual: ids y names iguales (consultaEcd y guardarConsulta los buscan por id). -->
+                <div class="col-12">
+                    <fieldset class="border border-2 border-primary rounded-3 px-3 pb-3 pt-1 m-0" style="background: #eff6ff;">
+                        <legend class="float-none w-auto px-2 mb-0 fs-6 fw-semibold text-primary">
+                            <i class="ri-heart-pulse-line me-1"></i>Control ECD
+                        </legend>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label" for="ecd">Control ECD</label>
+                                <select class="form-select" name="ecd" id="ecd" onchange="consultaEcd();">
+                                    <option value="NO" selected>No</option>
+                                    <option value="SI">Sí</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="glucosa">Glucosa (mg/dL) <span class="text-danger ecd-req" hidden>*</span></label>
+                                <input type="number" step="0.01" min="0" class="form-control" name="glucosa" id="glucosa" placeholder="GLUC">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="trigliceridos">Triglicéridos (mg/dL) <span class="text-danger ecd-req" hidden>*</span></label>
+                                <input type="number" step="0.01" min="0" class="form-control" name="trigliceridos" id="trigliceridos" placeholder="TRIG">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="colesterol">Colesterol (mg/dL) <span class="text-danger ecd-req" hidden>*</span></label>
+                                <input type="number" step="0.01" min="0" class="form-control" name="colesterol" id="colesterol" placeholder="COLEST">
+                            </div>
+                            <!-- 30-dic-2026 (SM): cintura y cadera (cm) y status del carnet con la nomenclatura de SM (uno
+                                 solo, con su color). Con ECD en Sí son obligatorios (consultaEcd/guardarConsulta; servidor:
+                                 FormatosConsultaService.errorEcd). Ids con prefijo ecd: el EMNI de la misma pagina ya usa «cintura». -->
+                            <div class="col-md-3">
+                                <label class="form-label" for="ecdCintura">Cintura (cm) <span class="text-danger ecd-req" hidden>*</span></label>
+                                <input type="number" step="0.1" min="0" class="form-control" name="ecdCintura" id="ecdCintura" placeholder="Cintura">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="ecdCadera">Cadera (cm) <span class="text-danger ecd-req" hidden>*</span></label>
+                                <input type="number" step="0.1" min="0" class="form-control" name="ecdCadera" id="ecdCadera" placeholder="Cadera">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label d-block" id="ecdStatusLabel">Status <span class="text-danger ecd-req" hidden>*</span></label>
+                                <div class="d-flex flex-wrap gap-1" id="ecdStatusGrupo" role="radiogroup" aria-labelledby="ecdStatusLabel">
+                                    <th:block th:each="st : ${statusEcd}">
+                                        <input type="radio" class="btn-check" name="ecdStatus" autocomplete="off"
+                                               th:id="'ecdSt' + ${st.key}" th:value="${st.key}"
+                                               onchange="document.getElementById('ecdStatusGrupo').classList.remove('ecd-interv-falta'); consultaEcdStatus();">
+                                        <label th:class="'btn btn-sm ecd-st ecd-st-' + ${#strings.toLowerCase(st.key)}" th:for="'ecdSt' + ${st.key}"
+                                               th:title="${st.value}" th:text="${st.key}">ING</label>
+                                    </th:block>
+                                </div>
+                                <div class="fs-xs text-muted mt-1" id="ecdStatusTexto">&nbsp;</div>
+                            </div>
+                            <!-- 30-dic-2026 (catalogo SM CLAVE / INTERVENCIONES): una o varias; con ECD en Sí, al menos una
+                                 (consultaEcd/guardarConsulta en nss-search; el servidor lo revisa en FormatosConsultaService.errorEcd).
+                                 Las claves salen de FormatosConsultaService.INTERVENCIONES_ECD (lo pone el controlador). -->
+                            <div class="col-12">
+                                <label class="form-label d-block" id="ecdIntervLabel">Intervenciones <span class="text-danger ecd-req" hidden>*</span>
+                                    <span class="fs-xs text-muted fw-normal">(elige una o varias)</span></label>
+                                <div class="d-flex flex-wrap gap-2" id="ecdIntervenciones" role="group" aria-labelledby="ecdIntervLabel">
+                                    <th:block th:each="it : ${intervencionesEcd}">
+                                        <input type="checkbox" class="btn-check" name="ecdIntervencion" autocomplete="off"
+                                               th:id="'ecdInt' + ${it.key}" th:value="${it.key}"
+                                               onchange="document.getElementById('ecdIntervenciones').classList.remove('ecd-interv-falta');">
+                                        <label class="btn btn-sm btn-outline-primary" th:for="'ecdInt' + ${it.key}"
+                                               th:text="${it.key} + '. ' + ${it.value}">1. Alimentación</label>
+                                    </th:block>
+                                </div>
+                            </div>
+                        </div>
+                    </fieldset>
                 </div>
 
                 <div class="col-12">
                     <label class="form-label" for="motivo">Motivo de consulta <span class="text-danger">*</span></label>
-                    <textarea class="form-control" name="motivo" id="motivo" data-consulta-req="1" rows="2"></textarea>
+                    <!-- 24-dic-2026: maxlength = ancho de la columna en TBL_SERV_CONSULTA_MEDICA (4000, Servcio/consulta_v2);
+                         el servidor lo revisa en bytes (ExpedienteController.TEXTO_MAX_BYTES) -->
+                    <textarea class="form-control" name="motivo" id="motivo" data-consulta-req="1" rows="2" maxlength="4000"></textarea>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="exploracion">Exploración física</label>
-                    <textarea class="form-control" name="exploracion" id="exploracion" rows="3"></textarea>
+                    <textarea class="form-control" name="exploracion" id="exploracion" rows="3" maxlength="4000"></textarea>
                 </div>
                 <!-- 15-dic-2026 (SM: «se pierden»): todo el diagnostico en un solo lugar, donde antes solo estaba la
                      caja de solo lectura. Buscador arriba, lista de resultados FLOTANTE (no empuja el formulario) y
@@ -190,7 +243,7 @@
 
                 <div class="col-12">
                     <label class="form-label" for="tratamiento">Tratamiento</label>
-                    <textarea class="form-control" name="tratamiento" id="tratamiento" rows="3"></textarea>
+                    <textarea class="form-control" name="tratamiento" id="tratamiento" rows="3" maxlength="4000"></textarea>
                 </div>
 
                 <!-- Pase de salida FT-SO-02 (20-oct-2026): con tipo "Pase de Salida" o, desde C-030 (18-nov),

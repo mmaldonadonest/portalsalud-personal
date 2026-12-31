@@ -18,6 +18,19 @@
         #nssModulesSub .nav-sub-link.active::before {
             background-color: #506fd9;
         }
+        /* 30-dic-2026: intervenciones del Control ECD sin elegir (con ECD en Si) */
+        .ecd-interv-falta { outline: 2px solid #dc3545; outline-offset: 4px; border-radius: 6px; }
+        /* 30-dic-2026: status del carnet ECD con los colores de la nomenclatura de SM. Sin elegir: clarito; elegido: fuerte */
+        .ecd-st { min-width: 52px; font-weight: 600; border: 1px solid; opacity: .55; }
+        .btn-check:checked + .ecd-st { opacity: 1; box-shadow: 0 0 0 2px #1e3a8a; }
+        .ecd-st-ing { --bs-btn-bg: #dbeafe; --bs-btn-color: #1e40af; --bs-btn-border-color: #93c5fd; --bs-btn-hover-bg: #dbeafe; --bs-btn-hover-color: #1e40af; --bs-btn-hover-border-color: #93c5fd; --bs-btn-active-bg: #dbeafe; --bs-btn-active-color: #1e40af; --bs-btn-active-border-color: #93c5fd; }
+        .ecd-st-vc { --bs-btn-bg: #dcfce7; --bs-btn-color: #166534; --bs-btn-border-color: #86efac; --bs-btn-hover-bg: #dcfce7; --bs-btn-hover-color: #166534; --bs-btn-hover-border-color: #86efac; --bs-btn-active-bg: #dcfce7; --bs-btn-active-color: #166534; --bs-btn-active-border-color: #86efac; }
+        .ecd-st-vs { --bs-btn-bg: #fef9c3; --bs-btn-color: #854d0e; --bs-btn-border-color: #fde047; --bs-btn-hover-bg: #fef9c3; --bs-btn-hover-color: #854d0e; --bs-btn-hover-border-color: #fde047; --bs-btn-active-bg: #fef9c3; --bs-btn-active-color: #854d0e; --bs-btn-active-border-color: #fde047; }
+        .ecd-st-baja { --bs-btn-bg: #fee2e2; --bs-btn-color: #b91c1c; --bs-btn-border-color: #fca5a5; --bs-btn-hover-bg: #fee2e2; --bs-btn-hover-color: #b91c1c; --bs-btn-hover-border-color: #fca5a5; --bs-btn-active-bg: #fee2e2; --bs-btn-active-color: #b91c1c; --bs-btn-active-border-color: #fca5a5; }
+        .ecd-st-alta { --bs-btn-bg: #fae8ff; --bs-btn-color: #a21caf; --bs-btn-border-color: #f0abfc; --bs-btn-hover-bg: #fae8ff; --bs-btn-hover-color: #a21caf; --bs-btn-hover-border-color: #f0abfc; --bs-btn-active-bg: #fae8ff; --bs-btn-active-color: #a21caf; --bs-btn-active-border-color: #f0abfc; }
+        .ecd-st-cam { --bs-btn-bg: #1f2937; --bs-btn-color: #fff; --bs-btn-border-color: #111827; --bs-btn-hover-bg: #1f2937; --bs-btn-hover-color: #fff; --bs-btn-hover-border-color: #111827; --bs-btn-active-bg: #1f2937; --bs-btn-active-color: #fff; --bs-btn-active-border-color: #111827; }
+        .ecd-st-inc { --bs-btn-bg: #ede9fe; --bs-btn-color: #5b21b6; --bs-btn-border-color: #c4b5fd; --bs-btn-hover-bg: #ede9fe; --bs-btn-hover-color: #5b21b6; --bs-btn-hover-border-color: #c4b5fd; --bs-btn-active-bg: #ede9fe; --bs-btn-active-color: #5b21b6; --bs-btn-active-border-color: #c4b5fd; }
+        .ecd-st:hover { opacity: .85; }
         /* 15-dic-2026: Diagnostico de Consulta (consulta-form.html). La lista de resultados flota sobre el formulario
            en vez de empujarlo; vacia no se ve. Los elegidos tienen el alto de la caja anterior (3 renglones) y scroll. */
         .consulta-icd-flota { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; z-index: 1050;
@@ -927,13 +940,31 @@
             window.consultaEcd = function () {
                 var sel = document.getElementById('ecd');
                 var si = sel && sel.value === 'SI';
-                ['glucosa', 'trigliceridos', 'colesterol'].forEach(function (id) {
+                ['glucosa', 'trigliceridos', 'colesterol', 'ecdCintura', 'ecdCadera'].forEach(function (id) {
                     var el = document.getElementById(id);
                     if (!el) { return; }
                     if (si) { el.setAttribute('data-consulta-req', '1'); } else { el.removeAttribute('data-consulta-req'); el.classList.remove('is-invalid'); }
                     var ast = document.querySelector('label[for="' + id + '"] .ecd-req');
                     if (ast) { ast.hidden = !si; }
                 });
+                // 30-dic-2026: intervenciones (al menos una con Sí; se revisa en guardarConsulta)
+                ['#ecdIntervLabel .ecd-req', '#ecdStatusLabel .ecd-req'].forEach(function (sel) {
+                    var ast = document.querySelector(sel);
+                    if (ast) { ast.hidden = !si; }
+                });
+                ['ecdIntervenciones', 'ecdStatusGrupo'].forEach(function (id) {
+                    var g = document.getElementById(id);
+                    if (g && !si) { g.classList.remove('ecd-interv-falta'); }
+                });
+                consultaEcdStatus();
+            };
+            // 30-dic-2026: significado del status elegido debajo de los botones (el title solo se ve con el mouse)
+            window.consultaEcdStatus = function () {
+                var txt = document.getElementById('ecdStatusTexto');
+                if (!txt) { return; }
+                var el = document.querySelector('#ecdStatusGrupo input[name="ecdStatus"]:checked');
+                var lbl = el ? document.querySelector('label[for="' + el.id + '"]') : null;
+                txt.textContent = lbl ? lbl.getAttribute('title') : '\u00a0';
             };
 
             window.guardarConsulta = function (btn) {
@@ -957,6 +988,20 @@
                             return l ? l.textContent.replace('*', '').trim() : el.name;
                         });
                         consultaFalta(vacios[0], 'Faltan datos obligatorios: ' + nombres.join(', ') + '.');
+                        return;
+                    }
+                    // 30-dic-2026 (SM): con Control ECD en Sí, al menos una intervención (el servidor tambien lo revisa)
+                    var selEcd = document.getElementById('ecd');
+                    var grupoInt = document.getElementById('ecdIntervenciones');
+                    var grupoSt = document.getElementById('ecdStatusGrupo');
+                    if (selEcd && selEcd.value === 'SI' && grupoSt && !grupoSt.querySelector('input[name="ecdStatus"]:checked')) {
+                        grupoSt.classList.add('ecd-interv-falta');
+                        consultaFalta(grupoSt.querySelector('input[name="ecdStatus"]'), 'Con Control ECD en Sí elige el Status.');
+                        return;
+                    }
+                    if (selEcd && selEcd.value === 'SI' && grupoInt && !grupoInt.querySelector('input[name="ecdIntervencion"]:checked')) {
+                        grupoInt.classList.add('ecd-interv-falta');
+                        consultaFalta(grupoInt.querySelector('input[name="ecdIntervencion"]'), 'Con Control ECD en Sí elige al menos una intervención.');
                         return;
                     }
                     if (osteoRequerido(fReq) && !fReq.areaAnatomica.value) {
@@ -3014,6 +3059,18 @@
                     if (buscador) { buscador.focus(); }
                     return;
                 }
+                // 30-dic-2026 (SM): con No apto se omiten las secciones de captura (Osteomuscular incluido, sin aviso de
+                // campos vacios), pero el motivo va escrito en las Observaciones del resultado. El servidor tambien lo pide.
+                var noApto = !!(dictamen && dictamen.value === 'no_apto');
+                var obsRes = document.querySelector('#exIniForm [name="SERV_MED_RESULTADO_EXAMEN.OBSERVACIONES"]');
+                if (noApto && obsRes && !obsRes.value.trim()) {
+                    pintarResultadoInline(resultEl, 'Con dictamen «No apto» escribe el motivo en las Observaciones del resultado (hoja 10).', true);
+                    obsRes.classList.add('is-invalid');
+                    obsRes.addEventListener('input', function () { obsRes.classList.remove('is-invalid'); }, { once: true });
+                    obsRes.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    obsRes.focus();
+                    return;
+                }
                 // 10-dic-2026 (usuario): candado de la Cadena de custodia (FT-SO-14): con «Si» se captura todo
                 var faltanPa = window.paFaltanCandado(document.getElementById('exIniForm'));
                 if (faltanPa.length) {
@@ -3032,7 +3089,7 @@
                     return;
                 }
                 // 15-dic-2026 (SM, opcion c): no se finaliza con el Osteomuscular (FT-SO-05) incompleto (el servidor tambien)
-                var vaciosOsteoIni = exOsteoVacios(exIniForm);
+                var vaciosOsteoIni = noApto ? 0 : exOsteoVacios(exIniForm);
                 if (vaciosOsteoIni > 0) {
                     pintarResultadoInline(resultEl, 'El Osteomuscular (FT-SO-05) tiene ' + vaciosOsteoIni + ' casilla(s) sin capturar.'
                             + ' Está al final de la hoja 8 (Columna y piel): captúralas o usa «Todo normal» antes de finalizar.', true);
@@ -3042,7 +3099,7 @@
                 // FT-SO-04 no la hace obligatoria (decision 15-oct-2026); el medico decide si sigue.
                 // Si no sigue, se lleva al primer renglon pendiente.
                 var pendientes = [];
-                document.querySelectorAll('#exIniForm section[data-hoja="3"] .exini-sino, #exIniForm section[data-hoja="5"] .exini-sino').forEach(function (g) {
+                if (!noApto) document.querySelectorAll('#exIniForm section[data-hoja="3"] .exini-sino, #exIniForm section[data-hoja="5"] .exini-sino').forEach(function (g) {
                     var fila = g.closest('.exini-fila');
                     var obs = fila ? fila.querySelector('input[type=text]') : null;
                     var esSi = g.querySelector('input[type=hidden]').value === exIniValoresSino(g).si;
@@ -3062,7 +3119,7 @@
                 // 18-nov-2026: campos sin capturar = solo AVISO (el servidor no lo exige; el avance queda debajo de 100).
                 // Todas las hojas se pintan en rojo y, si no sigue, se lleva al primero que falta.
                 var faltaCaja = document.querySelector('#exIniFalta');
-                var faltan = faltaCaja ? Array.prototype.slice.call(faltaCaja.querySelectorAll('button[data-campo]')) : [];
+                var faltan = faltaCaja && !noApto ? Array.prototype.slice.call(faltaCaja.querySelectorAll('button[data-campo]')) : [];
                 if (faltan.length) {
                     var hojasF = [];
                     faltan.forEach(function (b) {
@@ -3079,11 +3136,26 @@
                         return;
                     }
                 }
+                // 30-dic-2026 (usuario): el impreso de una hoja es solo para el No apto que omitio secciones; capturado
+                // completo sale completo. Se le dice al servidor (campo exIniIncompleto, tag EXM_NOAPTO_CORTO).
+                var noAptoIncompleto = noApto && ((faltaCaja && faltaCaja.querySelectorAll('button[data-campo]').length > 0)
+                        || exOsteoVacios(exIniForm) > 0);
+                var campoInc = exIniForm.querySelector('input[name="exIniIncompleto"]');
+                if (!campoInc) {
+                    campoInc = document.createElement('input');
+                    campoInc.type = 'hidden';
+                    campoInc.name = 'exIniIncompleto';
+                    campoInc.setAttribute('data-opcional', '');
+                    exIniForm.appendChild(campoInc);
+                }
+                campoInc.value = noAptoIncompleto ? '1' : '';
                 // Confirmacion segun el dictamen: que queda registrado y que sigue
                 var etiquetas ={ apto: 'APTO', no_apto: 'NO APTO', apto_condicionado: 'APTO CONDICIONADO', apto_restringido: 'APTO RESTRINGIDO', pendiente_estudios: 'PENDIENTE ESTUDIOS' };
                 var msg = '¿Finalizar el examen inicial con dictamen ' + (etiquetas[dictamen.value] || dictamen.value) + '?\n\n';
                 if (dictamen.value === 'no_apto') {
-                    msg += 'La persona quedará registrada como NO APTA para ingreso. Para cambiarlo habrá que aplicarle un nuevo examen inicial.';
+                    msg += 'La persona quedará registrada como NO APTA para ingreso. Para cambiarlo habrá que aplicarle un nuevo examen inicial.'
+                         + (noAptoIncompleto ? '\nComo hay secciones sin capturar, el impreso sale solo con la ficha de identificación y el dictamen.'
+                                             : '\nEl examen está capturado completo: el impreso sale completo.');
                 } else if (dictamen.value === 'apto_condicionado') {
                     msg += 'Quedará registrada como apta con condición. Recuerda dejar la condición en Carta compromiso / Restricciones médicas.';
                 } else if (dictamen.value === 'apto_restringido') {

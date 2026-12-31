@@ -12,6 +12,7 @@ import com.onest.app.catalog.expediente.dto.ConsultaDetalleDto;
 import com.onest.app.catalog.expediente.dto.ConsultaDto;
 import com.onest.app.catalog.expediente.dto.ConsultaReporteDto;
 import com.onest.app.catalog.expediente.dto.IcdDto;
+import com.onest.app.catalog.examen.client.BiowsRechazoException;
 import com.onest.app.config.BiowsProperties;
 import java.util.List;
 import java.util.Optional;
@@ -30,7 +31,11 @@ public class BiowsExpedienteClient implements ExpedienteClient {
 
     private static final Logger log = LoggerFactory.getLogger(BiowsExpedienteClient.class);
     private static final String PATH_CONSULTAS = "/Servcio/conuslta_medica_usuario";
-    private static final String PATH_CONSULTA_ALTA = "/Servcio/consulta";
+    // 24-dic-2026: clon de Servcio/consulta con MOTIVO/EXPLORACION/DIAGNOSTICO/TRATAMIENTO de 4000 (el original
+    // los copia a variables de 500 y con una nota mas larga hacia ROLLBACK y contestaba 200 «Error al proceso de
+    // insercion»: la consulta se perdia sin aviso). Lo crea docs/script-prod/consulta-alta-v2-4000-24dic.sql,
+    // que debe correrse ANTES de instalar un WAR con este cambio.
+    private static final String PATH_CONSULTA_ALTA = "/Servcio/consulta_v2";
     private static final String PATH_ICD = "/Servcio/indice";
     private static final String PATH_REPORTE_FECHA = "/Servcio/consulta_medica_fecha";
 
@@ -72,16 +77,50 @@ public class BiowsExpedienteClient implements ExpedienteClient {
     @Override
     public String crearConsulta(BiowsConsultaAltaRequest request) {
         log.info("[biows] POST {}{} NSS={}", properties.baseUrl(), PATH_CONSULTA_ALTA, request.nss());
-        BiowsProcesoResponse response = biowsRestClient.post()
-                .uri(PATH_CONSULTA_ALTA)
-                .body(request)
-                .retrieve()
-                .body(BiowsProcesoResponse.class);
+        BiowsProcesoResponse response;
+        try {
+            response = biowsRestClient.post()
+                    .uri(PATH_CONSULTA_ALTA)
+                    .body(request)
+                    .retrieve()
+                    .body(BiowsProcesoResponse.class);
+        } catch (org.springframework.web.client.RestClientResponseException ex) {
+            // p. ej. 404 si se instalo el WAR sin crear antes Servcio/consulta_v2: que se vea el motivo
+            log.error("[biows] alta de consulta NSS={} HTTP {}: {}", request.nss(), ex.getStatusCode().value(),
+                    recortar(ex.getResponseBodyAsString()));
+            throw new BiowsRechazoException("No se guardó la consulta: el servicio de consultas respondió HTTP "
+                    + ex.getStatusCode().value() + ". Avisa a sistemas.");
+        }
 
         if (response == null || response.datos() == null || response.datos().isEmpty()) {
             return "";
         }
-        return response.datos().get(0).proceso();
+        BiowsProcesoResponse.Dato d = response.datos().get(0);
+        // El WS contesta HTTP 200 tambien cuando falla: Proceso = «Error al proceso de insercion» y en Data el
+        // error de Oracle (ya hizo ROLLBACK). Antes ese texto se mostraba como si se hubiera guardado, se abria
+        // el impreso («No existe la consulta») y quedaban nota/ECD/pase en SERV_MED_TAG sin consulta (24-dic-2026).
+        if (rechazada(d)) {
+            log.error("[biows] alta de consulta RECHAZADA por ORDS NSS={} proceso={} data={}",
+                    request.nss(), d.proceso(), recortar(d.data()));
+            String motivo = d.data() != null && d.data().trim().startsWith("ORA-") ? " (" + recortar(d.data().trim()) + ")" : "";
+            throw new BiowsRechazoException("No se guardó la consulta: " + (d.proceso() == null ? "error del servicio" : d.proceso().trim())
+                    + motivo + ". Revisa los textos y vuelve a guardar; si se repite, avisa a sistemas.");
+        }
+        return d.proceso();
+    }
+
+    /** true si el WS de alta respondio su mensaje de error (en ambos casos Estado = 100, no sirve para distinguir). */
+    static boolean rechazada(BiowsProcesoResponse.Dato d) {
+        String proceso = d.proceso() == null ? "" : d.proceso().trim().toLowerCase(java.util.Locale.ROOT);
+        String data = d.data() == null ? "" : d.data().trim();
+        return proceso.startsWith("error") || data.startsWith("ORA-");
+    }
+
+    private static String recortar(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.length() > 300 ? s.substring(0, 300) + "..." : s;
     }
 
     @Override

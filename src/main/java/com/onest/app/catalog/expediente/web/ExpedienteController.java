@@ -155,6 +155,14 @@ public class ExpedienteController {
             // 21-dic-2026: Control ECD (glucosa, trigliceridos, colesterol); vacio en consultas anteriores
             model.addAttribute("ecdDet", detalle == null ? java.util.Map.<String, String>of() : camposFormato(
                     com.onest.app.catalog.expediente.service.FormatosConsultaService.ECD, nssDet, relDet));
+            // 30-dic-2026: status del carnet ECD con su significado ("VC" -> "VC · Vigente con seguimiento")
+            model.addAttribute("ecdStatusDet", detalle == null ? "" : com.onest.app.catalog.expediente.service.FormatosConsultaService
+                    .etiquetaStatus(camposFormato(com.onest.app.catalog.expediente.service.FormatosConsultaService.ECD,
+                            nssDet, relDet).get("STATUS")));
+            // 30-dic-2026: intervenciones del ECD con su nombre ("1,4" -> "Alimentación, Signos de alarma")
+            model.addAttribute("ecdIntervDet", detalle == null ? "" : com.onest.app.catalog.expediente.service.FormatosConsultaService
+                    .etiquetasIntervenciones(camposFormato(com.onest.app.catalog.expediente.service.FormatosConsultaService.ECD,
+                            nssDet, relDet).get("INTERVENCIONES")));
             // FT-SO-38: boton y resumen solo si la consulta trae nota de fisioterapia
             var fisioDet = detalle == null ? java.util.Map.<String, String>of() : fisioFechas(nssDet, relDet);
             model.addAttribute("tieneFisio", !fisioDet.isEmpty());
@@ -456,6 +464,8 @@ public class ExpedienteController {
         model.addAttribute("nss", data == null ? "" : data.trim());
         model.addAttribute("idArchivoRel", UUID.randomUUID().toString().replace("-", ""));
         model.addAttribute("causas", causaConsultaService.listar(true));
+        model.addAttribute("intervencionesEcd", com.onest.app.catalog.expediente.service.FormatosConsultaService.INTERVENCIONES_ECD);
+        model.addAttribute("statusEcd", com.onest.app.catalog.expediente.service.FormatosConsultaService.STATUS_ECD);
         return "fragments/consulta-form :: form";
     }
 
@@ -525,6 +535,9 @@ public class ExpedienteController {
      * «Osteomuscular» (campo areaAnatomica) obligatorio con tipo Fisioterapia o causa osteomuscular (lamina 2).
      * La pantalla ya lo revisa; aqui se repite para que no entre una consulta incompleta por otra via.
      */
+    /** Ancho de MOTIVO/EXPLORACION/DIAGNOSTICO/TRATAMIENTO en TBL_SERV_CONSULTA_MEDICA y en Servcio/consulta_v2. */
+    static final int TEXTO_MAX_BYTES = 4000;
+
     static String errorObligatoriosConsulta(ConsultaAltaForm form) {
         java.util.List<String> faltan = new java.util.ArrayList<>();
         java.util.Map<String, String> campos = new java.util.LinkedHashMap<>();
@@ -543,6 +556,20 @@ public class ExpedienteController {
         });
         if (!faltan.isEmpty()) {
             return "Faltan datos obligatorios: " + String.join(", ", faltan) + ".";
+        }
+        // 24-dic-2026: las columnas de TBL_SERV_CONSULTA_MEDICA son VARCHAR2(4000) (bytes, no letras: acentos y ñ
+        // cuentan 2). Pasado eso Oracle rechaza la consulta; se avisa antes de mandarla al WS.
+        java.util.Map<String, String> textos = new java.util.LinkedHashMap<>();
+        textos.put("Motivo de consulta", form.getMotivo());
+        textos.put("Exploración física", form.getExploracion());
+        textos.put("Diagnóstico", form.getDiagnostico());
+        textos.put("Tratamiento", form.getTratamiento());
+        for (java.util.Map.Entry<String, String> t : textos.entrySet()) {
+            String v = t.getValue() == null ? "" : t.getValue();
+            if (v.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > TEXTO_MAX_BYTES) {
+                return "«" + t.getKey() + "» es demasiado largo (" + v.length()
+                        + " caracteres); el máximo es de unos 4,000. Recórtalo y vuelve a guardar.";
+            }
         }
         boolean osteo = com.onest.app.catalog.expediente.service.FisioterapiaService.esFisio(form.getTipoConsulta())
                 || (form.getCausa() != null && CAUSA_OSTEO.matcher(form.getCausa()).find());
